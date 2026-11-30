@@ -3934,8 +3934,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.3.2', APP_DATE='2026-11-26';
+const APP_VER='2.3.3', APP_DATE='2026-11-30';
 const APP_LOG=[
+  ['2.3.3','2026-11-30',['Musiques : libellé de la zone de dépôt simplifié']],
   ['2.3.2','2026-11-26',['Covoiturage : l’onglet ne disparaît plus après une coupure réseau (accès mémorisé, nouvel essai automatique au retour du réseau)']],
   ['2.3.1','2026-11-25',['Planning : les compétitions apparaissent dans la grille de la journée (de la première heure de présence au palmarès, ou 9h – 18h tant que l’ordre de passage n’est pas connu)']],
   ['2.3','2026-11-25',['Compétitions : documents joints (organigramme, convocation, plan d’accès)','Ordre de passage des gyms du club (subdivision, horaires, heure de présence, agrès de départ, palmarès), saisi d’après l’organigramme','Bouton « Copier le message pour les familles » : heures de présence par subdivision, prêt pour WhatsApp']],
@@ -4865,7 +4866,7 @@ function renderMusic(){
       <label class="cbx">Classer par <select data-mby="1">${BY.map(([k,l])=>`<option value="${k}" ${by===k?'selected':''}>${l}</option>`).join('')}</select></label>
       <select data-mfedf="1" aria-label="Fédération"><option value="">FFG et UFOLEP</option><option value="FFG" ${F==='FFG'?'selected':''}>FFG</option><option value="UFOLEP" ${F==='UFOLEP'?'selected':''}>UFOLEP</option></select>
       <span class="hint">${withM.length} gym${withM.length>1?'s':''} avec musique · ${nOff}/${mains.length} disponibles hors ligne ici · ${filMo(tot)} en ligne</span></div>
-    ${ed?'<div class="musdz">🎵 Glisse des musiques ici (ou n’importe où sur la page) — sur la ligne d’une gym pour la lui rattacher directement</div>':''}
+    ${ed?'<div class="musdz">🎵 Glisse des musiques ici ou sur la ligne d’une gym pour la lui rattacher directement</div>':''}
     ${body||'<div class="empty">Aucune musique pour l’instant. Importe les fichiers de la clé USB avec « 📥 Importer des musiques » : ils seront rattachés aux gyms d’après leur nom.</div>'}
     ${miss.length?`<details style="margin-top:10px"><summary class="hint">${miss.length} gym${miss.length>1?'s':''} en compétition avec une musique manquante</summary><div class="musmiss">${miss.map(([g,fs])=>`<span class="lb no" ${fs.length===1?`data-mdrop-gid="${g.id}" data-mdrop-fed="${fs[0]}"`:`data-mdrop-gid="${g.id}"`}>${esc(gymName(g))} : ${fs.join(', ')}</span>`).join(' ')}</div></details>`:''}
     <div class="hint" style="margin-top:10px">Durées maximales (bip non compris) : <b>FFG 1 min</b> ; <b>UFOLEP</b> selon l’évolution au sol — A 40", B1-B2 55", B3 1'10", C 1'30" (programme technique). En orange : musique trop longue. Une musique écoutée une fois reste sur l’appareil et se rejoue sans réseau ; « ⬇️ Disponible hors ligne » les prépare toutes avant une compétition.</div></div>`;
