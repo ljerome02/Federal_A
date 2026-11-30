@@ -1732,16 +1732,16 @@ function demo(){
 }
 /* ================= ÉQUIPES, CATÉGORIES, RÉSUMÉ (v5) ================= */
 const SY=2027; // saison 2026-2027 : âge = 2027 - année de naissance (10 ans = née en 2017)
-// catégories équipe Fédéral A, règlement technique FFGym 2026-2027 (12-15 ans = ancienne catégorie 2025-2026)
-const CATS_A=[['10+','10 ans et +'],['14+','14 ans et +'],['10-15','10-15 ans'],['10-13','10-13 ans'],['10-11','10-11 ans']];
+// catégories équipe Fédéral A, règlement technique FFGym 2026-2027
+const CATS_A=[['10+','10 ans et +'],['14+','14 ans et +'],['12-15','12-15 ans'],['10-13','10-13 ans'],['10-11','10-11 ans']];
 const PROGS={
   A:{l:'Fédéral A',cats:CATS_A,max:5,min:3,per:4,kept:3,fmt:'5/4/3'},
   AR:{l:'Fédéral A régional',cats:CATS_A.filter(c=>c[0]!=='14+'),max:5,min:3,per:5,kept:3,fmt:'5/5/3'}
 };
 const progOf=t=>PROGS[t&&t.prog]||PROGS.A;
-const catName=c=>c==='12-15'?'12-15 ans':(CATS_A.find(x=>x[0]===c)||[0,'—'])[1];
+const catName=c=>c==='10-15'?'12-15 ans':(CATS_A.find(x=>x[0]===c)||[0,'—'])[1];
 const ageOf=g=>g.naissance?SY-(+g.naissance.slice(0,4)):null;
-const inCat=(c,a)=>({'10+':a>=10,'14+':a>=14,'10-15':a>=10&&a<=15,'12-15':a>=12&&a<=15,'10-13':a>=10&&a<=13,'10-11':a>=10&&a<=11})[c];
+const inCat=(c,a)=>({'10+':a>=10,'14+':a>=14,'10-15':a>=12&&a<=15,'12-15':a>=12&&a<=15,'10-13':a>=10&&a<=13,'10-11':a>=10&&a<=11})[c];
 // catégories individuelles Fédéral A par année d'âge (âge atteint dans l'année civile de fin de saison)
 const INDIV_CATS=['10-11 ans','12-13 ans','14-15 ans','16 ans et +'];
 const indivCat=a=>a==null?'Date de naissance manquante':a<10?'Moins de 10 ans':a<=11?'10-11 ans':a<=13?'12-13 ans':a<=15?'14-15 ans':'16 ans et +';
@@ -1840,7 +1840,7 @@ function renderTeams(){
   return `<div class="gymhead"><div><h2 class="name">Équipes</h2><div class="meta">${teams.length} équipe(s) · ${free.length} gymnaste(s) à placer</div></div></div>${warn}${compNote()}
   <div class="card" style="margin-bottom:16px"><h3>Créer une équipe</h3>
     <form class="inl" id="fTeamNew">
-      <label>Nom<input name="n" required autocomplete="off" placeholder="ex. Fédéral A 10-15 ans"></label>
+      <label>Nom<input name="n" required autocomplete="off" placeholder="ex. Fédéral A 12-15 ans"></label>
       <label>Programme<select name="p" id="neProg">${progOpts('A')}</select></label>
       <label>Catégorie<select name="c" id="neCat">${catOpts('A','')}</select></label>
       <button class="btn primary">Créer</button>
@@ -3934,8 +3934,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.3.3', APP_DATE='2026-11-30';
+const APP_VER='2.3.4', APP_DATE='2026-11-30';
 const APP_LOG=[
+  ['2.3.4','2026-11-30',['Équipes FFG : la catégorie « 10-15 ans » (inexistante) est remplacée par « 12-15 ans »']],
   ['2.3.3','2026-11-30',['Musiques : libellé de la zone de dépôt simplifié']],
   ['2.3.2','2026-11-26',['Covoiturage : l’onglet ne disparaît plus après une coupure réseau (accès mémorisé, nouvel essai automatique au retour du réseau)']],
   ['2.3.1','2026-11-25',['Planning : les compétitions apparaissent dans la grille de la journée (de la première heure de présence au palmarès, ou 9h – 18h tant que l’ordre de passage n’est pas connu)']],
