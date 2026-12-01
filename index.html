@@ -3934,8 +3934,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.4.1', APP_DATE='2026-12-01';
+const APP_VER='2.4.2', APP_DATE='2026-12-01';
 const APP_LOG=[
+  ['2.4.2','2026-12-01',['UFOLEP : le programme (GAF, GAM ou mixte) se choisit pour chaque équipe ; les mouvements n’affichent que les agrès de ce programme (les deux seulement en mixte)']],
   ['2.4.1','2026-12-01',['Résultats UFOLEP : les agrès masculins (arçons, anneaux, barres parallèles, barre fixe) pour les gyms en programme GAM ou mixte, avec totaux, statistiques et notes de départ recopiées']],
   ['2.4','2026-12-01',['UFOLEP : programme technique d’octobre-novembre 2026 (GAF et GAM)','Programme GAM : sol, saut, arçons, anneaux, barres parallèles et barre fixe, avec leurs arches et la décomposition de la note','Programme de chaque gym (GAF, GAM ou mixte) : proposé d’après le sexe de la fiche, modifiable dans Mouvements','Saut : pré-requis PR1 à PR4 et une seule valorisation au choix ; sol : arche des cercles refaite ; barres C1 et C3 : valorisation de sortie modifiée']],
   ['2.3.4','2026-11-30',['Équipes FFG : la catégorie « 10-15 ans » (inexistante) est remplacée par « 12-15 ans »']],
@@ -5224,6 +5225,7 @@ const UF_AG=[['barres','Barres asymétriques','Barres'],['poutre','Poutre','Pout
 const UF_AG_GAM=[['sol','Sol','Sol'],['saut','Saut','Saut'],['arcons','Cheval d’arçons','Arçons'],['anneaux','Anneaux','Anneaux'],['parallele','Barres parallèles','Parallèles'],['fixe','Barre fixe','Fixe']];
 const UF_AG_ALL=[...UF_AG,...UF_AG_GAM.filter(([k])=>!UF_AG.some(x=>x[0]===k))];
 const UF_PROGS={GAF:'GAF – agrès féminins',GAM:'GAM – agrès masculins',MIXTE:'Mixte – agrès féminins et masculins'};
+const ufProgOpts=v=>Object.entries(UF_PROGS).map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('');
 const UF_EVOS_GAM=['A1','B1','B2','B3','C2','C3'];
 const UF_EVOS=['A1','A2','B1','B2','B3','C1','C2','C3'];
 const UF_ARCH={saut:{renv:'Renversement avant et latéral',rond:'Rondade et saut de mains'},
@@ -5246,7 +5248,9 @@ const ufEvo=(gid,ag)=>{ const d=ufMv(gid,ag), e=ufEng(gid)||{}, t=ufTeam(e.equip
 const ufMv=(gid,ag)=>(UF.mv[gid]||{})[ag]||null;
 /* programme : celui choisi à l’engagement, sinon d’après le sexe de la fiche (M → GAM) */
 const ufSexe=gid=>{ try{ if(!LIC.loaded) licEnsure() }catch(e){} return ((LIC.info||{})[gid]||{}).sexe||(S.gyms.find(x=>x.id===gid)||{}).sexe||null };
-const ufProg=gid=>{ const e=ufEng(gid); if(e&&UF_PROGS[e.programme]) return e.programme; return ufSexe(gid)==='M'?'GAM':'GAF' };
+const ufProgSexe=gid=>ufSexe(gid)==='M'?'GAM':'GAF';
+/* programme : celui de l’équipe ; sans équipe (individuel), celui de l’engagement, sinon d’après le sexe de la fiche */
+const ufProg=gid=>{ const e=ufEng(gid), t=e&&e.equipe_id&&ufTeam(e.equipe_id); if(t&&UF_PROGS[t.programme]) return t.programme; if(e&&UF_PROGS[e.programme]) return e.programme; return ufProgSexe(gid) };
 const ufAgs=gid=>{ const p=ufProg(gid); return p==='GAM'?UF_AG_GAM:p==='MIXTE'?UF_AG_ALL:UF_AG };
 /* règles d’un agrès : GAM pour les agrès masculins et pour le sol d’un garçon (GAM ou mixte) ; A2 → A1 et C1 → C2 en GAM */
 function ufRule(ag,evo,prog,gid){
@@ -5334,15 +5338,16 @@ const ufGyms=()=>UF.eng.map(e=>S.gyms.find(g=>g.id===e.licencie_id)).filter(Bool
 
 function renderUTeams(){
   ufEnsure(); licEnsure();
-  const T='Équipes et engagements UFOLEP', sub=`Saison ${SAISON} · GAF en équipes, programme technique 2026-2030 (évolutions A1 à C3)`;
+  const T='Équipes et engagements UFOLEP', sub=`Saison ${SAISON} · équipes GAF, GAM ou mixtes, programme technique 2026-2030 (évolutions A1 à C3, sans A2 ni C1 en GAM)`;
   const w=ufWait(T,sub); if(w) return w;
   const ed=ufEdit(), dis=ed?'':'disabled';
   const nIn=id=>UF.eng.filter(e=>e.equipe_id===id).length;
-  const teams=`<div class="card"><h3>Équipes</h3>${UF.eq.length?`<div class="ltwrap"><table class="ltb"><thead><tr><th>Équipe</th><th>Évolution</th><th>Gymnastes</th><th></th></tr></thead><tbody>${UF.eq.map(t=>`<tr>
+  const teams=`<div class="card"><h3>Équipes</h3>${UF.eq.length?`<div class="ltwrap"><table class="ltb"><thead><tr><th>Équipe</th><th>Programme</th><th>Évolution</th><th>Gymnastes</th><th></th></tr></thead><tbody>${UF.eq.map(t=>`<tr>
       <td><input value="${esc(t.nom)}" data-uf-tnom="${t.id}" ${dis} aria-label="Nom de l’équipe"></td>
-      <td><select data-uf-tevo="${t.id}" ${dis} aria-label="Évolution">${ufEvoOpts(t.evolution)}</select></td><td>${nIn(t.id)}</td>
+      <td><select data-uf-tprog="${t.id}" ${dis} aria-label="Programme">${ufProgOpts(t.programme||'GAF')}</select></td>
+      <td><select data-uf-tevo="${t.id}" ${dis} aria-label="Évolution">${(t.programme==='GAM'?UF_EVOS_GAM:UF_EVOS).map(e=>`<option ${t.evolution===e?'selected':''}>${e}</option>`).join('')}</select></td><td>${nIn(t.id)}</td>
       <td>${ed?`<button class="btn sm" data-uf-tdel="${t.id}" aria-label="Supprimer l’équipe">✕</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucune équipe pour l’instant.</div>'}
-    ${ed?`<form id="fUfTeam" class="lfoot" style="margin-top:10px;flex-wrap:wrap"><input name="nom" placeholder="Nom de l’équipe" required style="flex:1 1 180px"><select name="evo" aria-label="Évolution">${ufEvoOpts('B1')}</select><button class="btn primary">+ Créer l’équipe</button></form>`:''}</div>`;
+    ${ed?`<form id="fUfTeam" class="lfoot" style="margin-top:10px;flex-wrap:wrap"><input name="nom" placeholder="Nom de l’équipe" required style="flex:1 1 180px"><select name="prog" aria-label="Programme">${ufProgOpts('GAF')}</select><select name="evo" aria-label="Évolution">${ufEvoOpts('B1')}</select><button class="btn primary">+ Créer l’équipe</button></form>`:''}</div>`;
   const gs=ufGyms();
   const rows=gs.map(g=>{ const e=ufEng(g.id), t=ufTeam(e.equipe_id);
     return `<tr><td><b>${esc(g.nom||'')}</b> ${esc(g.prenom||'')}${LIC.loaded&&!LIC.err&&!ufHasUfo(g.id)?' <span class="lb warn" title="Pas de licence UFOLEP enregistrée pour cette saison">sans licence UFOLEP</span>':''}</td>
@@ -5491,7 +5496,7 @@ function ufGymHtml(gid){
   const tabs=`<div class="tabs uftabs">${AGS.map(([k,,s])=>{ const dd=ufMv(gid,k), has=dd&&((dd.els||[]).length||(dd.sauts||[]).length); return `<button class="tab ${ag===k?'on':''}" data-uf-ag="${k}">${s}<span class="v">${has?ufN(ufEv(gid,k,dd).total):'—'}</span></button>` }).join('')}</div>`;
   const evoDef=e.evolution||(t&&t.evolution)||'A1';
   const gamR=!!ev.R.gam, EV=gamR?UF_EVOS_GAM:UF_EVOS;
-  const progSel=`<label class="cbx">Programme <select data-uf-prog="${gid}" ${ro?'disabled':''} title="Par défaut d’après le sexe indiqué sur la fiche">${Object.entries(UF_PROGS).map(([k,l])=>`<option value="${k}" ${prog===k?'selected':''}>${l}</option>`).join('')}</select></label>`;
+  const progSel=t?`<span class="lb" title="Programme choisi pour l’équipe ${esc(t.nom)} (page Équipes)">${esc(UF_PROGS[prog])}</span>`:`<label class="cbx">Programme <select data-uf-prog="${gid}" ${ro?'disabled':''} title="Sans équipe : par défaut d’après le sexe indiqué sur la fiche">${ufProgOpts(prog)}</select></label>`;
   const evoSel=progSel+`<label class="cbx">Évolution <select data-uf-evo="1" ${ro?'disabled':''}>${(EV.includes(evo)?EV:[evo,...EV]).map(x=>`<option value="${x}" ${evo===x?'selected':''}>${x}${x===evoDef&&!d.evo?' (engagement)':''}${gamR&&!UF_EVOS_GAM.includes(x)?' → '+ev.R.evoUsed+' en GAM':''}</option>`).join('')}</select></label>${ev.R.note?`<span class="lb warn">${esc(ev.R.note)}</span>`:''}${ev.R.noar&&ev.R.noar.length?`<span class="hint">Arche${ev.R.noar.length>1?'s':''} non accessible${ev.R.noar.length>1?'s':''} : ${ev.R.noar.map(k=>esc((UF_ARCH[ag]||{})[k]||k)).join(', ')}</span>`:''}
     <span class="hint">Paliers autorisés : ${ev.R.aut} · valorisables : ${ev.R.val}${ev.ch?` · ${ev.ch} valorisations retenues parmi ${ev.v.length}`:''}</span>`;
   let comp;
@@ -5533,7 +5538,7 @@ function renderUSum(){
 /* ---------- actions ---------- */
 document.addEventListener('submit',async ev=>{
   if(ev.target.id!=='fUfTeam') return; ev.preventDefault(); const f=ev.target, nom=f.elements.nom.value.trim(); if(!nom) return;
-  try{ const r=chk(await sb.from('ufolep_equipes').insert({club_id:CLUB.id,saison:SAISON,nom,evolution:f.elements.evo.value}).select('*'));
+  try{ const r=chk(await sb.from('ufolep_equipes').insert({club_id:CLUB.id,saison:SAISON,nom,evolution:f.elements.evo.value,programme:f.elements.prog.value}).select('*'));
     UF.eq.push(r.data[0]); UF.eq.sort((x,y)=>norm(x.nom).localeCompare(norm(y.nom))); toast('Équipe créée'); renderMain() }catch(e){ toast('Erreur : '+e.message) }
 });
 document.addEventListener('click',async ev=>{
@@ -5568,6 +5573,8 @@ document.addEventListener('change',async ev=>{
   if(t.id==='ufArf'){ UF.arf=t.value; const el=document.getElementById('ufCl'); if(el) renderMain(); return }
   if(t.id==='ufAll'){ UF.all=t.checked; renderMain(); return }
   if(!ufEdit()) return;
+  if(d.ufTprog){ const tm=ufTeam(d.ufTprog), patch={programme:t.value}; if(t.value==='GAM'&&['A2','C1'].includes(tm.evolution)) patch.evolution=tm.evolution==='A2'?'A1':'C2';
+    try{ chk(await sb.from('ufolep_equipes').update(patch).eq('id',d.ufTprog)); Object.assign(tm,patch); UF.pick=null; renderMain() }catch(e){ toast(/programme/.test(e.message)?'Lance d’abord migration-ufolep-gam.sql dans Supabase':'Erreur : '+e.message) } return }
   if(d.ufTevo||d.ufTnom){ const id=d.ufTevo||d.ufTnom, patch=d.ufTevo?{evolution:t.value}:{nom:t.value.trim()}; if(patch.nom==='') return;
     try{ chk(await sb.from('ufolep_equipes').update(patch).eq('id',id)); Object.assign(ufTeam(id),patch); renderMain() }catch(e){ toast('Erreur : '+e.message) } return }
   if(d.ufGeq){ await ufSaveEng(d.ufGeq,{equipe_id:t.value||null}); renderMain(); return }
