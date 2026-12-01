@@ -3934,8 +3934,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.4', APP_DATE='2026-12-01';
+const APP_VER='2.4.1', APP_DATE='2026-12-01';
 const APP_LOG=[
+  ['2.4.1','2026-12-01',['Résultats UFOLEP : les agrès masculins (arçons, anneaux, barres parallèles, barre fixe) pour les gyms en programme GAM ou mixte, avec totaux, statistiques et notes de départ recopiées']],
   ['2.4','2026-12-01',['UFOLEP : programme technique d’octobre-novembre 2026 (GAF et GAM)','Programme GAM : sol, saut, arçons, anneaux, barres parallèles et barre fixe, avec leurs arches et la décomposition de la note','Programme de chaque gym (GAF, GAM ou mixte) : proposé d’après le sexe de la fiche, modifiable dans Mouvements','Saut : pré-requis PR1 à PR4 et une seule valorisation au choix ; sol : arche des cercles refaite ; barres C1 et C3 : valorisation de sortie modifiée']],
   ['2.3.4','2026-11-30',['Équipes FFG : la catégorie « 10-15 ans » (inexistante) est remplacée par « 12-15 ans »']],
   ['2.3.3','2026-11-30',['Musiques : libellé de la zone de dépôt simplifié']],
@@ -5591,6 +5592,11 @@ document.addEventListener('input',ev=>{
    classement des équipes. Statistiques par gymnaste et par catégorie. */
 const CR_MAX={FFG:8,UFOLEP:4};
 const CR_AG=[['saut','Saut'],['barres','Barres'],['poutre','Poutre'],['sol','Sol']];
+/* agrès d’un gymnaste : FFG = 4 agrès féminins ; UFOLEP = ceux de son programme (GAF, GAM ou mixte) */
+const CR_AG_ORD=['saut','barres','poutre','sol','arcons','anneaux','parallele','fixe'];
+function crAgOf(fed,gid){ if(fed!=='UFOLEP'||typeof ufAgs!=='function') return CR_AG;
+  try{ ufEnsure(); const l=ufAgs(gid).map(([k,,sh])=>[k,sh]); return l.sort((a,b)=>CR_AG_ORD.indexOf(a[0])-CR_AG_ORD.indexOf(b[0])) }catch(e){ return CR_AG } }
+const crAgCols=(fed,gids)=>{ if(fed!=='UFOLEP') return CR_AG; const m=new Map(); gids.forEach(id=>crAgOf(fed,id).forEach(x=>m.set(x[0],x))); return [...m.values()].sort((a,b)=>CR_AG_ORD.indexOf(a[0])-CR_AG_ORD.indexOf(b[0])) };
 const CR_NIV=['Départemental','Interdépartemental','Régional','Demi-finale','National','Autre'];
 /* niveaux de chaque fédération : FFG départemental → interdépartemental → régional → France ; UFOLEP départemental → régional → demi-finale → France */
 const crNivs=fed=>CR_NIV.filter(n=>fed==='UFOLEP'?n!=='Interdépartemental':n!=='Demi-finale');
@@ -5604,7 +5610,7 @@ const crF=n=>n==null?'—':(Math.round(n*1000)/1000).toLocaleString('fr-FR',{max
 const crNote=(fed,x)=>{ if(!x) return null; const d=crNum(x.d), e=crNum(x.e), p=crNum(x.p)||0;
   if(e==null) return crNum(x.n);   // la note se calcule dès que E (ou les fautes) est saisi
   return Math.round(((fed==='FFG'?(d||0)+(e||0):(d||0)-(e||0))-p)*1000)/1000 };
-const crTotal=(fed,r)=>{ const v=CR_AG.map(([a])=>crNote(fed,(r.notes||{})[a])).filter(x=>x!=null); return v.length?Math.round(v.reduce((a,b)=>a+b,0)*1000)/1000:null };
+const crTotal=(fed,r)=>{ const v=crAgOf(fed,r.licencie_id).map(([a])=>crNote(fed,(r.notes||{})[a])).filter(x=>x!=null); return v.length?Math.round(v.reduce((a,b)=>a+b,0)*1000)/1000:null };
 const CR_FORM={indiv:'Individuel',equipe:'Par équipe'};
 /* qualification pour l'étape suivante (bouton Q) */
 const crNext=(n,fed)=>{ const L=crNivs(fed||'FFG'), i=L.indexOf(n); return i>=0&&i<L.indexOf('National')?L[i+1]:null };
@@ -5777,13 +5783,14 @@ function crCompHtml(fed,cid){
   const inp=(gid,ag,f,v,w)=>`<input class="crin" inputmode="decimal" data-cr-n="${gid}|${ag}|${f}" value="${v==null?'':String(v).replace('.',',')}" ${dis} style="width:${w||52}px" aria-label="${f}">`;
   const row=({r,g})=>{ const n=r.notes||{}, nb=crGymComps(fed,g.id).length;
     return `<tr><td class="crg"><b>${esc(g.nom||'')}</b> ${esc(g.prenom||'')}${nb>CR_MAX[fed]?` <span class="lb bad" title="Plus de ${CR_MAX[fed]} compétitions">${nb}/${CR_MAX[fed]}</span>`:''}<div class="hint">${ind?(()=>{ const a=ageOf(g); return a==null?'date de naissance manquante':`${esc(g.naissance.slice(0,4))} · ${a} ans (année d’âge)` })():esc(r.equipe||'sans équipe')}</div></td>
-      ${CR_AG.map(([a])=>{ const x=n[a]||{}, auto=crNum(x.e)!=null, nn=crNote(fed,x);
+      ${(row.cols||CR_AG).map(([a])=>{ if(!crAgOf(fed,g.id).some(y=>y[0]===a)) return '<td class="crag hint">·</td>'; const x=n[a]||{}, auto=crNum(x.e)!=null, nn=crNote(fed,x);
         return `<td class="crag">${inp(g.id,a,'d',x.d)}${inp(g.id,a,'e',x.e)}${inp(g.id,a,'p',x.p,44)}<span class="crnn">${auto?`<b>${crF(nn)}</b>`:inp(g.id,a,'n',x.n,60)}</span></td>` }).join('')}
       <td class="crtot"><b>${crF(crTotal(fed,r))}</b></td>
       <td><input class="crin" inputmode="numeric" data-cr-rk="${g.id}|rang" value="${r.rang??''}" ${dis} style="width:46px" aria-label="Rang"> / <input class="crin" inputmode="numeric" data-cr-rk="${g.id}|nb_classes" value="${r.nb_classes??''}" ${dis} style="width:46px" aria-label="Nombre de classées"> <button class="btn sm crq ${r.qualifie?'on':''}" data-cr-q="${g.id}" ${dis} title="${crQTitle(c,r.qualifie)}" aria-pressed="${!!r.qualifie}">Q</button></td>
       <td>${ed?`<button class="btn sm" data-cr-rm="${g.id}" aria-label="Retirer">✕</button>`:''}</td></tr>` };
-  const hd=`<thead><tr><th>Gymnaste</th>${CR_AG.map(([,l])=>`<th class="crag">${l}<div class="hint">${L.join(' · ')} · note</div></th>`).join('')}<th>Total</th><th>Rang / classées · Q</th><th></th></tr></thead>`;
-  const tables=cats.map(cat=>`<h4 style="margin:14px 0 6px">${esc(cat)}</h4><div class="ltwrap"><table class="ltb crtb">${hd}<tbody>${rs.filter(x=>(x.r.categorie||'Sans catégorie')===cat).sort((a,b)=>byName(a.g,b.g)).map(row).join('')}</tbody></table></div>`).join('');
+  const hd=cols=>`<thead><tr><th>Gymnaste</th>${cols.map(([,l])=>`<th class="crag">${l}<div class="hint">${L.join(' · ')} · note</div></th>`).join('')}<th>Total</th><th>Rang / classées · Q</th><th></th></tr></thead>`;
+  const tables=cats.map(cat=>{ const l=rs.filter(x=>(x.r.categorie||'Sans catégorie')===cat).sort((a,b)=>byName(a.g,b.g)), cols=crAgCols(fed,l.map(x=>x.g.id)); row.cols=cols;
+    const h=`<h4 style="margin:14px 0 6px">${esc(cat)}</h4><div class="ltwrap"><table class="ltb crtb">${hd(cols)}<tbody>${l.map(row).join('')}</tbody></table></div>`; row.cols=null; return h }).join('');
   /* équipes : celles du club représentées dans cette compétition */
   const teams=ind?[]:[...new Map(rs.filter(x=>x.r.equipe).map(x=>{ const cc=crCatOf(fed,x.g.id,form); return [cc.equipe_ref||x.r.equipe,{ref:cc.equipe_ref||x.r.equipe,nom:x.r.equipe,cat:x.r.categorie}] })).values()];
   const eqRow=t=>{ const q=CR.eqs.find(e=>e.competition_id===cid&&e.equipe_ref===t.ref)||{};
@@ -5828,10 +5835,10 @@ function crGymHtml(fed){
   const cs=crGymComps(fed,gid), rows=cs.map(c=>({c,r:CR.res.find(r=>r.competition_id===c.id&&r.licencie_id===gid)}));
   const L=CR_LBL[fed];
   const tr=rows.map(({c,r})=>`<tr><td>${crDate(c.date_comp)}</td><td><b>${esc(c.nom)}</b><div class="hint">${esc(c.niveau||'')}${r.categorie?' · '+esc(r.categorie):''}</div></td>
-    ${CR_AG.map(([a])=>{ const x=(r.notes||{})[a]||{}, n=crNote(fed,x); return `<td title="${L[0]} ${crF(crNum(x.d))} · ${L[1]} ${crF(crNum(x.e))} · ${L[2]} ${crF(crNum(x.p))}">${crF(n)}${crNum(x.d)!=null?`<div class="hint">${crF(crNum(x.d))} · ${crF(crNum(x.e))}</div>`:''}</td>` }).join('')}
+    ${crAgOf(fed,gid).map(([a])=>{ const x=(r.notes||{})[a]||{}, n=crNote(fed,x); return `<td title="${L[0]} ${crF(crNum(x.d))} · ${L[1]} ${crF(crNum(x.e))} · ${L[2]} ${crF(crNum(x.p))}">${crF(n)}${crNum(x.d)!=null?`<div class="hint">${crF(crNum(x.d))} · ${crF(crNum(x.e))}</div>`:''}</td>` }).join('')}
     <td><b>${crF(crTotal(fed,r))}</b></td><td>${r.rang?`${crRk(r.rang)}${r.nb_classes?' / '+r.nb_classes:''}`:'—'}${crQBadge(r.qualifie)}</td></tr>`).join('');
   const tots=rows.map(x=>crTotal(fed,x.r)), ranks=rows.map(x=>x.r.rang).filter(Boolean);
-  const per=CR_AG.map(([a,l])=>{ const xs=rows.map(x=>(x.r.notes||{})[a]||{}); return {a,l,n:crAvg(xs.map(x=>crNote(fed,x))),best:Math.max(...xs.map(x=>crNote(fed,x)??-1)),d:crAvg(xs.map(x=>crNum(x.d))),e:crAvg(xs.map(x=>crNum(x.e))),p:crAvg(xs.map(x=>crNum(x.p)))} });
+  const per=crAgOf(fed,gid).map(([a,l])=>{ const xs=rows.map(x=>(x.r.notes||{})[a]||{}); return {a,l,n:crAvg(xs.map(x=>crNote(fed,x))),best:Math.max(...xs.map(x=>crNote(fed,x)??-1)),d:crAvg(xs.map(x=>crNum(x.d))),e:crAvg(xs.map(x=>crNum(x.e))),p:crAvg(xs.map(x=>crNum(x.p)))} });
   const lost=per.map(x=>({l:x.l,v:fed==='FFG'?(x.e==null?null:10-x.e+(x.p||0)):(x.e==null?null:x.e+(x.p||0))})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
   const card=(t,v,s)=>`<div class="crk"><div class="hint">${t}</div><b>${v}</b>${s?`<div class="hint">${s}</div>`:''}</div>`;
   return `<div class="card"><div class="lfoot" style="flex-wrap:wrap"><label class="cbx">Gymnaste <select id="crGsel">${gs.map(g=>`<option value="${g.id}" ${g.id===gid?'selected':''}>${esc(gymName(g))}</option>`).join('')}</select></label>
@@ -5839,7 +5846,7 @@ function crGymHtml(fed){
     <div class="crks">${card('Meilleur total',crF(Math.max(...tots.filter(x=>x!=null)))||'—')}${card('Total moyen',crF(crAvg(tots)))}${card('Meilleur classement',ranks.length?crRk(Math.min(...ranks)):'—')}${card('Podiums',ranks.filter(r=>r<=3).length)}${card('Qualifications',rows.filter(x=>x.r.qualifie).length)}
       ${tots.filter(x=>x!=null).length>1?card('Progression',(()=>{ const t=tots.filter(x=>x!=null), dlt=t[t.length-1]-t[0]; return (dlt>=0?'+':'')+crF(dlt) })(),'de la 1re à la dernière'):''}</div>
     ${crSpark(tots,rows.map(x=>crDate(x.c.date_comp)))}
-    <div class="ltwrap"><table class="ltb"><thead><tr><th>Date</th><th>Compétition</th>${CR_AG.map(([,l])=>`<th>${l}</th>`).join('')}<th>Total</th><th>Classement</th></tr></thead><tbody>${tr}</tbody>
+    <div class="ltwrap"><table class="ltb"><thead><tr><th>Date</th><th>Compétition</th>${crAgOf(fed,gid).map(([,l])=>`<th>${l}</th>`).join('')}<th>Total</th><th>Classement</th></tr></thead><tbody>${tr}</tbody>
       <tfoot><tr><th></th><th>Moyenne</th>${per.map(x=>`<th>${crF(x.n)}</th>`).join('')}<th>${crF(crAvg(tots))}</th><th></th></tr></tfoot></table></div></div>
     <div class="card"><h3>Par agrès</h3><div class="ltwrap"><table class="ltb"><thead><tr><th>Agrès</th><th>Note moyenne</th><th>Meilleure</th><th>${L[0]} moyen</th><th>${L[1]} moyen${fed==='FFG'?' (sur 10)':''}</th><th>${L[2]} moyennes</th></tr></thead>
       <tbody>${per.map(x=>`<tr><td>${x.l}</td><td><b>${crF(x.n)}</b></td><td>${x.best<0?'—':crF(x.best)}</td><td>${crF(x.d)}</td><td>${crF(x.e)}</td><td>${crF(x.p)}</td></tr>`).join('')}</tbody></table></div>
@@ -5853,7 +5860,7 @@ function crCatHtml(fed){
   return cats.map(k=>{ const rr=rs.filter(r=>key(r)===k), cc=cs.filter(c=>rr.some(r=>r.competition_id===c.id)), [fm,cat]=fed==='FFG'?k.split('|'):['equipe',k];
     const gyms=[...new Set(rr.map(r=>r.licencie_id))].map(id=>S.gyms.find(g=>g.id===id)).filter(Boolean).sort(byName);
     const cell=(c,g)=>{ const r=rr.find(x=>x.competition_id===c.id&&x.licencie_id===g.id); return r?`<td>${crF(crTotal(fed,r))}${crQBadge(r.qualifie)}${r.rang?`<div class="hint">${crRk(r.rang)}${r.nb_classes?'/'+r.nb_classes:''}</div>`:''}</td>`:'<td class="hint">—</td>' };
-    const avgAg=CR_AG.map(([a,l])=>[l,crAvg(rr.map(r=>crNote(fed,(r.notes||{})[a])))]);
+    const avgAg=crAgCols(fed,[...new Set(rr.map(r=>r.licencie_id))]).map(([a,l])=>[l,crAvg(rr.map(r=>crNote(fed,(r.notes||{})[a])))]);
     const pod=gyms.map(g=>[g,rr.filter(r=>r.licencie_id===g.id&&r.rang&&r.rang<=3).length]).filter(x=>x[1]);
     const teams=fm==='indiv'?[]:CR.eqs.filter(q=>q.categorie===cat&&cc.some(c=>c.id===q.competition_id));
     return `<div class="card"><h3>${fed==='FFG'?`<span class="lb ${fm==='indiv'?'ok':'no'}">${CR_FORM[fm]}</span> `:''}${esc(cat)} <span class="hint">· ${gyms.length} gymnaste(s), ${cc.length} compétition(s)</span></h3>
@@ -5928,7 +5935,7 @@ document.addEventListener('click',async ev=>{
     await crQualifyCopy(fed,cid,gids,q.qualifie); return }
   if(d.crRm){ if(!confirm('Retirer cette gymnaste de la compétition (ses notes seront effacées) ?')) return;
     try{ chk(await sb.from('competition_resultats').delete().eq('competition_id',cid).eq('licencie_id',d.crRm)); CR.res=CR.res.filter(r=>!(r.competition_id===cid&&r.licencie_id===d.crRm)); renderMain() }catch(e){ toast('Erreur : '+e.message) } return }
-  if(d.crPrefill){ let n=0; crResOf(cid).forEach(r=>{ let ch=false; CR_AG.forEach(([a])=>{ const x=(r.notes||={})[a]||={}; if(crNum(x.d)==null&&crNum(x.n)==null){ const v=crDepart(fed,r.licencie_id,a,cid); if(v!=null){ x.d=v; ch=true; n++ } } }); if(ch) crSaveRes(r) });
+  if(d.crPrefill){ let n=0; crResOf(cid).forEach(r=>{ let ch=false; crAgOf(fed,r.licencie_id).forEach(([a])=>{ const x=(r.notes||={})[a]||={}; if(crNum(x.d)==null&&crNum(x.n)==null){ const v=crDepart(fed,r.licencie_id,a,cid); if(v!=null){ x.d=v; ch=true; n++ } } }); if(ch) crSaveRes(r) });
     toast(n?`${n} note(s) de départ recopiée(s)`:'Aucune note de départ connue à recopier'); renderMain(); return }
   if(d.crEqcalc){ const tm=S.teams.find(x=>x.id===d.crEqcalc), kept=progOf(tm).kept, rs=crResOf(cid).filter(r=>(S.gyms.find(g=>g.id===r.licencie_id)||{}).team===d.crEqcalc);
     const tot=Math.round(CR_AG.reduce((s,[a])=>s+rs.map(r=>crNote(fed,(r.notes||{})[a])).filter(x=>x!=null).sort((x,y)=>y-x).slice(0,kept).reduce((u,v)=>u+v,0),0)*1000)/1000;
