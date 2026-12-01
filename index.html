@@ -229,6 +229,7 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .eqm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 .eqchip{display:inline-flex;align-items:center;gap:4px}
 .eqchip button{border:0;background:none;cursor:pointer;color:var(--muted);padding:0 2px}
+.linkbtn{border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left}.linkbtn:hover{text-decoration:underline}
 .okline{color:#2a8a49;font-size:13px;margin-top:4px}
 .tb td.kept{background:#dff3e6;font-weight:700}
 .tb td.notkept{color:var(--muted)}
@@ -3934,8 +3935,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.4.2', APP_DATE='2026-12-01';
+const APP_VER='2.4.3', APP_DATE='2026-12-01';
 const APP_LOG=[
+  ['2.4.3','2026-12-01',['UFOLEP – Équipes : les gymnastes sont regroupées sous le nom de leur équipe (comme en FFG), avec ajout et retrait directement dans chaque équipe']],
   ['2.4.2','2026-12-01',['UFOLEP : le programme (GAF, GAM ou mixte) se choisit pour chaque équipe ; les mouvements n’affichent que les agrès de ce programme (les deux seulement en mixte)']],
   ['2.4.1','2026-12-01',['Résultats UFOLEP : les agrès masculins (arçons, anneaux, barres parallèles, barre fixe) pour les gyms en programme GAM ou mixte, avec totaux, statistiques et notes de départ recopiées']],
   ['2.4','2026-12-01',['UFOLEP : programme technique d’octobre-novembre 2026 (GAF et GAM)','Programme GAM : sol, saut, arçons, anneaux, barres parallèles et barre fixe, avec leurs arches et la décomposition de la note','Programme de chaque gym (GAF, GAM ou mixte) : proposé d’après le sexe de la fiche, modifiable dans Mouvements','Saut : pré-requis PR1 à PR4 et une seule valorisation au choix ; sol : arche des cercles refaite ; barres C1 et C3 : valorisation de sortie modifiée']],
@@ -5342,25 +5344,44 @@ function renderUTeams(){
   const w=ufWait(T,sub); if(w) return w;
   const ed=ufEdit(), dis=ed?'':'disabled';
   const nIn=id=>UF.eng.filter(e=>e.equipe_id===id).length;
-  const teams=`<div class="card"><h3>Équipes</h3>${UF.eq.length?`<div class="ltwrap"><table class="ltb"><thead><tr><th>Équipe</th><th>Programme</th><th>Évolution</th><th>Gymnastes</th><th></th></tr></thead><tbody>${UF.eq.map(t=>`<tr>
-      <td><input value="${esc(t.nom)}" data-uf-tnom="${t.id}" ${dis} aria-label="Nom de l’équipe"></td>
-      <td><select data-uf-tprog="${t.id}" ${dis} aria-label="Programme">${ufProgOpts(t.programme||'GAF')}</select></td>
-      <td><select data-uf-tevo="${t.id}" ${dis} aria-label="Évolution">${(t.programme==='GAM'?UF_EVOS_GAM:UF_EVOS).map(e=>`<option ${t.evolution===e?'selected':''}>${e}</option>`).join('')}</select></td><td>${nIn(t.id)}</td>
-      <td>${ed?`<button class="btn sm" data-uf-tdel="${t.id}" aria-label="Supprimer l’équipe">✕</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucune équipe pour l’instant.</div>'}
-    ${ed?`<form id="fUfTeam" class="lfoot" style="margin-top:10px;flex-wrap:wrap"><input name="nom" placeholder="Nom de l’équipe" required style="flex:1 1 180px"><select name="prog" aria-label="Programme">${ufProgOpts('GAF')}</select><select name="evo" aria-label="Évolution">${ufEvoOpts('B1')}</select><button class="btn primary">+ Créer l’équipe</button></form>`:''}</div>`;
-  const gs=ufGyms();
-  const rows=gs.map(g=>{ const e=ufEng(g.id), t=ufTeam(e.equipe_id);
-    return `<tr><td><b>${esc(g.nom||'')}</b> ${esc(g.prenom||'')}${LIC.loaded&&!LIC.err&&!ufHasUfo(g.id)?' <span class="lb warn" title="Pas de licence UFOLEP enregistrée pour cette saison">sans licence UFOLEP</span>':''}</td>
-      <td><select data-uf-geq="${g.id}" ${dis} aria-label="Équipe"><option value="">— Aucune —</option>${UF.eq.map(x=>`<option value="${x.id}" ${e.equipe_id===x.id?'selected':''}>${esc(x.nom)} (${x.evolution})</option>`).join('')}</select></td>
-      <td><select data-uf-gevo="${g.id}" ${dis} aria-label="Évolution">${ufEvoOpts(e.evolution,t?`Celle de l’équipe (${t.evolution})`:'— À choisir —')}</select></td>
-      <td><button class="btn sm" data-uf-open="${g.id}">Mouvements</button>${ed?` <button class="btn sm" data-uf-gdel="${g.id}" aria-label="Retirer">✕</button>`:''}</td></tr>` }).join('');
+  const sx=g=>ufSexe(g.id), fit=(prog,g)=>prog==='MIXTE'||!sx(g)||(prog==='GAM')===(sx(g)==='M');
+  const evoO=(list,sel,blank)=>`<option value="">${blank}</option>`+list.map(e=>`<option ${sel===e?'selected':''}>${e}</option>`).join('');
+  const nameBtn=g=>`<button type="button" class="linkbtn" data-uf-open="${g.id}" title="Ouvrir ses mouvements"><b>${esc(g.nom||'')}</b> ${esc(g.prenom||'')}</button>`;
+  const noLic=g=>LIC.loaded&&!LIC.err&&!ufHasUfo(g.id)?' <span class="lb warn" title="Pas de licence UFOLEP enregistrée pour cette saison">sans licence</span>':'';
+  const all=ufGyms(), sans=all.filter(g=>!ufEng(g.id).equipe_id);
   const free=S.gyms.filter(g=>!ufEng(g.id)).sort((a,b)=>(ufHasUfo(b.id)-ufHasUfo(a.id))||byName(a,b));
+  /* une carte par équipe, les gymnastes regroupées dessous (comme en FFG) */
+  const cards=UF.eq.slice().sort((x,y)=>x.nom.localeCompare(y.nom,'fr')).map(t=>{
+    const prog=t.programme||'GAF', EV=prog==='GAM'?UF_EVOS_GAM:UF_EVOS;
+    const gs=all.filter(g=>ufEng(g.id).equipe_id===t.id);
+    const chips=gs.map(g=>{ const e=ufEng(g.id), bad=!fit(prog,g);
+      return `<span class="chip eqchip">${nameBtn(g)}${noLic(g)}${bad?` <span class="lb warn" title="Le programme de l’équipe (${prog}) ne correspond pas au sexe indiqué sur sa fiche">⚠ ${sx(g)==='M'?'garçon':'fille'}</span>`:''}
+        <select data-uf-gevo="${g.id}" ${dis} aria-label="Évolution de ${esc(gymName(g))}" title="Évolution de la gymnaste" style="font-size:12px;padding:1px 4px">${evoO(EV,e.evolution,'évol. '+t.evolution)}</select>
+        ${ed?`<button data-uf-trm="${g.id}" title="Retirer de l’équipe (elle reste engagée)">✕</button>`:''}</span>` }).join('')||'<span class="hint">Aucune gymnaste.</span>';
+    const cand1=sans.filter(g=>fit(prog,g)), cand2=free.filter(g=>fit(prog,g));
+    const addSel=ed?`<select data-uf-tadd="${t.id}" aria-label="Ajouter une gymnaste à ${esc(t.nom)}"><option value="">${cand1.length+cand2.length?'+ Ajouter une gymnaste…':'Aucune gymnaste disponible'}</option>
+        ${cand1.length?`<optgroup label="Engagées, sans équipe">${cand1.map(g=>`<option value="${g.id}">${esc(gymName(g))}</option>`).join('')}</optgroup>`:''}
+        ${cand2.length?`<optgroup label="Pas encore engagées">${cand2.map(g=>`<option value="${g.id}">${esc(gymName(g))}${ufHasUfo(g.id)?' · licence UFOLEP':''}</option>`).join('')}</optgroup>`:''}</select>`:'';
+    return `<div class="card eqcard" style="margin-bottom:12px">
+      <div class="eqh"><input class="eqname" value="${esc(t.nom)}" data-uf-tnom="${t.id}" ${dis} aria-label="Nom de l’équipe">
+        <select data-uf-tprog="${t.id}" ${dis} aria-label="Programme">${ufProgOpts(prog)}</select>
+        <select data-uf-tevo="${t.id}" ${dis} aria-label="Évolution">${EV.map(e=>`<option ${t.evolution===e?'selected':''}>${e}</option>`).join('')}</select>
+        <span class="hint">${gs.length} gym.</span>
+        ${ed?`<button class="btn sm ghost" data-uf-tdel="${t.id}">Supprimer</button>`:''}</div>
+      <div class="eqm">${chips} ${addSel}</div></div>` }).join('')||'<div class="card empty" style="margin-bottom:12px">Aucune équipe pour l’instant.</div>';
+  const create=ed?`<div class="card" style="margin-bottom:16px"><h3>Créer une équipe</h3><form id="fUfTeam" class="lfoot" style="flex-wrap:wrap"><input name="nom" placeholder="Nom de l’équipe" required style="flex:1 1 180px"><select name="prog" aria-label="Programme">${ufProgOpts('GAF')}</select><select name="evo" aria-label="Évolution">${ufEvoOpts('B1')}</select><button class="btn primary">+ Créer l’équipe</button></form>
+    <div class="hint" style="margin-top:6px">Le programme de l’équipe décide des agrès affichés dans les mouvements : GAF (barres, poutre, sol, saut), GAM (sol, saut, arçons, anneaux, parallèles, fixe) ou mixte (les deux). Chaque gymnaste suit l’évolution de l’équipe, sauf si tu en choisis une autre sur son nom.</div></div>`:'';
+  const rows=sans.map(g=>{ const e=ufEng(g.id);
+    return `<tr><td>${nameBtn(g)}${noLic(g)}</td>
+      <td><select data-uf-geq="${g.id}" ${dis} aria-label="Équipe"><option value="">— Aucune (individuelle) —</option>${UF.eq.map(x=>`<option value="${x.id}">${esc(x.nom)} (${x.programme||'GAF'} ${x.evolution})</option>`).join('')}</select></td>
+      <td><select data-uf-gevo="${g.id}" ${dis} aria-label="Évolution">${ufEvoOpts(e.evolution,'— À choisir —')}</select></td>
+      <td><button class="btn sm" data-uf-open="${g.id}">Mouvements</button>${ed?` <button class="btn sm" data-uf-gdel="${g.id}" aria-label="Retirer de l’UFOLEP" title="Retirer de l’UFOLEP pour la saison (ses mouvements sont gardés)">✕</button>`:''}</td></tr>` }).join('');
   const nUfo=free.filter(g=>ufHasUfo(g.id)).length;
   const add=ed?`<div class="lfoot" style="margin-top:10px;flex-wrap:wrap"><select id="ufAddG" style="flex:1 1 220px" aria-label="Gymnaste à engager"><option value="">— Choisir une gymnaste —</option>${free.map(g=>`<option value="${g.id}">${esc(gymName(g))}${ufHasUfo(g.id)?' · licence UFOLEP':''}</option>`).join('')}</select>
       <button class="btn primary" data-uf-add="1">+ Engager</button>${nUfo?`<button class="btn" data-uf-addall="1">Engager les ${nUfo} licenciée(s) UFOLEP</button>`:''}</div>`:'';
-  return ufHead(T,sub)+teams+`<div class="card"><h3>Gymnastes engagées (${gs.length})</h3>
-    <div class="hint" style="margin:-4px 0 10px">En UFOLEP, chaque gymnaste concourt dans une équipe. Son évolution est celle de son équipe, sauf si tu en choisis une autre pour elle.</div>
-    ${gs.length?`<div class="ltwrap"><table class="ltb"><thead><tr><th>Gymnaste</th><th>Équipe</th><th>Évolution</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Aucune gymnaste engagée.</div>'}${add}</div>`;
+  return ufHead(T,sub)+create+cards+`<div class="card"><h3>Engagées sans équipe (${sans.length})</h3>
+    <div class="hint" style="margin:-4px 0 10px">${all.length} gymnaste(s) engagée(s) en UFOLEP cette saison. Ici : celles qui ne sont dans aucune équipe (individuelles ou à placer). ✕ retire la gymnaste de l’UFOLEP pour la saison.</div>
+    ${sans.length?`<div class="ltwrap"><table class="ltb"><thead><tr><th>Gymnaste</th><th>Équipe</th><th>Évolution</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Toutes les gymnastes engagées sont dans une équipe.</div>'}${add}</div>`;
 }
 
 function ufElRow(e,i,n,ev,ro){
@@ -5542,7 +5563,7 @@ document.addEventListener('submit',async ev=>{
     UF.eq.push(r.data[0]); UF.eq.sort((x,y)=>norm(x.nom).localeCompare(norm(y.nom))); toast('Équipe créée'); renderMain() }catch(e){ toast('Erreur : '+e.message) }
 });
 document.addEventListener('click',async ev=>{
-  const t=ev.target.closest&&ev.target.closest('[data-uf-menu],[data-uf-pick],[data-uf-arc],[data-uf-cv],[data-uf-setsaut],[data-uf-reload],[data-uf-tdel],[data-uf-add],[data-uf-addall],[data-uf-gdel],[data-uf-open],[data-uf-sel],[data-uf-ag],[data-uf-addel],[data-uf-mv],[data-uf-del]'); if(!t) return;
+  const t=ev.target.closest&&ev.target.closest('[data-uf-menu],[data-uf-pick],[data-uf-arc],[data-uf-cv],[data-uf-setsaut],[data-uf-reload],[data-uf-tdel],[data-uf-trm],[data-uf-add],[data-uf-addall],[data-uf-gdel],[data-uf-open],[data-uf-sel],[data-uf-ag],[data-uf-addel],[data-uf-mv],[data-uf-del]'); if(!t) return;
   const d=t.dataset;
   if(d.ufReload){ UF.loaded=false; UF.loading=false; renderMain(); return }
   if(d.ufOpen){ ev.preventDefault(); UI.view='umvt'; UF.sel=d.ufOpen; render(); window.scrollTo(0,0); return }
@@ -5555,6 +5576,7 @@ document.addEventListener('click',async ev=>{
   if(d.ufArc){ UF.arc[UF.ag]=d.ufArc; UF.pick=null; keep(); return }
   if(d.ufCv){ UF.cv=d.ufCv; keep(); return }
   if(!ufEdit()) return;
+  if(d.ufTrm){ await ufSaveEng(d.ufTrm,{equipe_id:null}); renderMain(); return }
   if(d.ufTdel){ const tm=ufTeam(d.ufTdel); if(!confirm(`Supprimer l’équipe « ${tm.nom} » ? Les gymnastes restent engagées, sans équipe.`)) return;
     try{ chk(await sb.from('ufolep_equipes').delete().eq('id',d.ufTdel)); UF.eq=UF.eq.filter(x=>x.id!==d.ufTdel); UF.eng.forEach(e=>{ if(e.equipe_id===d.ufTdel) e.equipe_id=null }); renderMain() }catch(e){ toast('Erreur : '+e.message) } return }
   if(d.ufAdd){ const gid=document.getElementById('ufAddG').value; if(!gid) return; await ufSaveEng(gid,{}); renderMain(); return }
@@ -5577,6 +5599,7 @@ document.addEventListener('change',async ev=>{
     try{ chk(await sb.from('ufolep_equipes').update(patch).eq('id',d.ufTprog)); Object.assign(tm,patch); UF.pick=null; renderMain() }catch(e){ toast(/programme/.test(e.message)?'Lance d’abord migration-ufolep-gam.sql dans Supabase':'Erreur : '+e.message) } return }
   if(d.ufTevo||d.ufTnom){ const id=d.ufTevo||d.ufTnom, patch=d.ufTevo?{evolution:t.value}:{nom:t.value.trim()}; if(patch.nom==='') return;
     try{ chk(await sb.from('ufolep_equipes').update(patch).eq('id',id)); Object.assign(ufTeam(id),patch); renderMain() }catch(e){ toast('Erreur : '+e.message) } return }
+  if(d.ufTadd){ if(!t.value) return; await ufSaveEng(t.value,{equipe_id:d.ufTadd}); renderMain(); return }
   if(d.ufGeq){ await ufSaveEng(d.ufGeq,{equipe_id:t.value||null}); renderMain(); return }
   if(d.ufGevo){ await ufSaveEng(d.ufGevo,{evolution:t.value||null}); renderMain(); return }
   if(d.ufProg){ await ufSaveEng(d.ufProg,{programme:t.value}); UF.pick=null; renderMain(); return }
