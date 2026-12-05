@@ -2421,7 +2421,7 @@ function renderLic(){
   const opts=[['','Tous'],...(full?[['todo','Dossiers à traiter'],['FFG','Licence FFG'],['UFOLEP','Licence UFOLEP'],['both','Les deux fédérations'],['none','Sans licence'],...(licDocs()?[['sante','Santé à régulariser']]:[]),...(licPay()&&LIC.cot!==null?[['pay','Cotisation à régler']]:[]),...(LIC.grp?[['nogrp','Sans groupe'],...LIC.grp.map(x=>['g:'+x.id,'Groupe : '+x.nom])]:[])]:[]),
     ...(full&&LIC.fct?FCT.map(([k,l])=>['r:'+k,'Rôle : '+l]):[]),['ctodo','Compétition à choisir'],['cteam','Compétition équipe'],['cind','Compétition individuelle'],['cnone','Pas de compétition']];
   return head+warnC+state+`<div class="ccount ccf" id="licCounts">${full?licCountsHtml():''}</div><div class="ccount ccf">${full&&LIC.fct?licRolesChips()+'<span class="ccsep" aria-hidden="true"></span>':''}<span id="mCounts" class="ccin">${compCounts(true)}</span></div>
-    <div id="licFicheBox">${full?licFicheHtml():''}</div>${addCard}
+    <div id="licFicheBox">${full?licFicheHtml():''}</div>${addCard}${full?elicCard():''}
     <div class="card"><h3>Tous les adhérents</h3>
       <div class="mfilt"><input id="licQ" placeholder="Filtrer par nom…" value="${esc(LIC.q)}" autocomplete="off"><select id="licF">
         ${opts.map(([k,l])=>`<option value="${k}" ${LIC.f===k?'selected':''}>${l}</option>`).join('')}</select></div>
@@ -3937,8 +3937,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.4.4', APP_DATE='2026-12-05';
+const APP_VER='2.5', APP_DATE='2026-12-05';
 const APP_LOG=[
+  ['2.5','2026-12-05',['Adhérents : « Importer les e-licences FFG » — le PDF des licences est découpé, chaque licence avec photo est jointe à la fiche de la gym (retrouvée par son numéro de licence ou son nom)']],
   ['2.4.4','2026-12-05',['Présences : correction — au-delà de 1000 pointages, les plus récents n’étaient pas relus sur les autres appareils (lecture par pages)','Covoiturage : même protection pour les réponses et disponibilités']],
   ['2.4.3','2026-12-01',['UFOLEP – Équipes : les gymnastes sont regroupées sous le nom de leur équipe (comme en FFG), avec ajout et retrait directement dans chaque équipe']],
   ['2.4.2','2026-12-01',['UFOLEP : le programme (GAF, GAM ou mixte) se choisit pour chaque équipe ; les mouvements n’affichent que les agrès de ce programme (les deux seulement en mixte)']],
@@ -4549,8 +4550,8 @@ async function filShrink(file){
   catch(e){ return file }
 }
 const filSafe=n=>n.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^_+|_+$/g,'').slice(-80)||'fichier';
-async function filUpload(gid,t,file){
-  const k=gid+'|'+t; if(FIL.busy.has(k)) return;
+async function filUpload(gid,t,file,quiet){
+  const k=gid+'|'+t; if(FIL.busy.has(k)) return false; let ok=false;
   if(!/^(application\/pdf|image\/)/.test(file.type||'')&&!/\.(pdf|jpe?g|png|webp|heic|heif)$/i.test(file.name)){ toast('Formats acceptés : PDF ou photo (JPEG, PNG, HEIC…)'); return }
   FIL.busy.add(k); filPaint();
   try{
@@ -4560,14 +4561,97 @@ async function filUpload(gid,t,file){
     const up=await withTimeout(sb.storage.from(FIL_B).upload(path,f,{contentType:mime,upsert:false}),60000); if(up.error) throw up.error;
     const r=await sb.from('fichiers_licencie').insert({club_id:CLUB.id,licencie_id:gid,type:t,nom:f.name.slice(0,200),chemin:path,taille:f.size,mime}).select('id,licencie_id,type,nom,chemin,taille,mime,created_at');
     if(r.error){ await sb.storage.from(FIL_B).remove([path]); throw r.error }
-    FIL.rows.push(r.data[0]);
+    FIL.rows.push(r.data[0]); ok=true;
     /* la pièce est considérée comme remise aujourd'hui si aucune date n'était saisie */
     const dr=document.querySelector(`[name="dr_${t}"]`); let msg='Fichier joint';
     if(dr&&!dr.value&&!dr.disabled){ dr.value=new Date().toISOString().slice(0,10); dr.dispatchEvent(new Event('input',{bubbles:true})); msg+=' — date de remise mise à aujourd’hui, pense à enregistrer la fiche' }
-    toast(msg);
-  }catch(e){ toast('Envoi impossible : '+(e.message||e)) }
-  FIL.busy.delete(k); filPaint();
+    if(!quiet) toast(msg);
+  }catch(e){ if(quiet) throw e; toast('Envoi impossible : '+(e.message||e)) }
+  finally{ FIL.busy.delete(k); filPaint() }
+  return ok;
 }
+/* ---------- import des e-licences FFG (PDF « Licences du club » d'une compétition) ----------
+   Chaque licence est repérée par son numéro, rattachée à la gym (numéro de licence, sinon nom + date de naissance),
+   découpée en image et jointe dans « Autres documents ». Les licences sans photo sont écartées. */
+const PDFJS_V='6.2.108', PDFJS_BASE=`https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_V}/legacy/build/`;
+let PDFJS=null, ELIC={rows:null,busy:false,msg:'',open:false,saison:null};
+async function pdfjsLoad(){ if(PDFJS) return PDFJS; const m=await import(PDFJS_BASE+'pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc=PDFJS_BASE+'pdf.worker.min.mjs'; return PDFJS=m }
+const elicNum=v=>String(v||'').replace(/\s/g,'');
+function elicMatch(nomComplet,nais,num){
+  const l=(LIC.lic||[]).find(x=>x.federation==='FFG'&&elicNum(x.numero)===num); if(l&&S.gyms.some(g=>g.id===l.licencie_id)) return {gid:l.licencie_id,how:'num'};
+  const k=norm(nomComplet).replace(/[^a-z]+/g,' ').trim(), cands=S.gyms.filter(g=>{ const a=norm(`${g.nom||''} ${g.prenom||''}`).replace(/[^a-z]+/g,' ').trim(), b=norm(`${g.prenom||''} ${g.nom||''}`).replace(/[^a-z]+/g,' ').trim(); return a===k||b===k });
+  const byDate=cands.filter(g=>!nais||!((LIC.info||{})[g.id]||{}).date_naissance||(LIC.info[g.id].date_naissance===nais));
+  return byDate.length===1?{gid:byDate[0].id,how:'nom'}:{gid:null,how:cands.length>1?'plusieurs':'aucune'} }
+const elicDeja=gid=>FIL.rows.some(f=>f.licencie_id===gid&&f.type==='autre'&&/^Licence_FFG/i.test(f.nom||''));
+async function elicRead(file){
+  ELIC={rows:null,busy:true,msg:'Lecture du PDF…',open:true,saison:null}; renderMain();
+  try{
+    await filEnsure(); if(FIL.ok!==true) throw new Error('les fichiers des adhérents ne sont pas disponibles (migration-fichiers.sql)');
+    const pdfjs=await withTimeout(pdfjsLoad(),30000), doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+    const rows=[], K=2.5;
+    for(let p=1;p<=doc.numPages;p++){
+      const page=await doc.getPage(p), v1=page.getViewport({scale:1}), vp=page.getViewport({scale:K});
+      const its=(await page.getTextContent()).items.filter(i=>i.str&&i.str.trim()).map(i=>{ const [x,y]=v1.convertToViewportPoint(i.transform[4],i.transform[5]); return {s:i.str.trim(),x,y} });
+      its.forEach(i=>{ const m=i.s.match(/Licence\s+(\d{4})\s*\/\s*(\d{4})/); if(m) ELIC.saison=m[1]+'-'+m[2] });
+      const nums=its.filter(i=>/\d{5}\.\d{3}\.\d{5}/.test(i.s)); if(!nums.length) continue;
+      const c=document.createElement('canvas'); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height);
+      const ctx=c.getContext('2d',{willReadFrequently:true}); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
+      await page.render({canvasContext:ctx,canvas:c,viewport:vp}).promise;
+      for(const n of nums){
+        const num=n.s.match(/\d{5}\.\d{3}\.\d{5}/)[0], lab=its.find(i=>/^Licence\s*:/.test(i.s)&&Math.abs(i.y-n.y)<3&&i.x<=n.x+1)||n, L=lab.x;
+        const col=its.filter(i=>Math.abs(i.x-L)<4&&i.y>=n.y-95&&i.y<=n.y+2).sort((a,b)=>a.y-b.y);
+        const iS=col.findIndex(i=>/^Sexe/.test(i.s)), nom=(iS>0?col[iS-1].s:col[0]&&col[0].s)||'';
+        const dm=(col.find(i=>/N[ée]/.test(i.s)&&/\d{2}\.\d{2}\.\d{4}/.test(i.s))||{s:''}).s.match(/(\d{2})\.(\d{2})\.(\d{4})/), nais=dm?`${dm[3]}-${dm[2]}-${dm[1]}`:null;
+        /* photo : part de pixels foncés dans le cadre photo (un cadre vide reste blanc) */
+        const px=(a,b,w,h)=>ctx.getImageData(Math.round(a*K),Math.round(b*K),Math.round(w*K),Math.round(h*K)).data;
+        const d=px(L-90,n.y-84,69,90); let dark=0; for(let i=0;i<d.length;i+=4) if(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11<170) dark++;
+        const photo=dark/(d.length/4)>0.12;
+        const x0=L-112, y0=n.y-127, w=516, h=162, cc=document.createElement('canvas'); cc.width=Math.round(w*K); cc.height=Math.round(h*K);
+        cc.getContext('2d').drawImage(c,Math.round(x0*K),Math.round(y0*K),cc.width,cc.height,0,0,cc.width,cc.height);
+        const blob=await new Promise(r=>cc.toBlob(r,'image/jpeg',0.9));
+        const m=elicMatch(nom,nais,num), sais=ELIC.saison||SAISON;
+        const fname=`Licence_FFG_${sais}_${filSafe(nom.replace(/\s+/g,'_'))}.jpg`;
+        rows.push({nom,nais,num,photo,file:new File([blob],fname,{type:'image/jpeg'}),url:URL.createObjectURL(blob),...m,deja:m.gid?elicDeja(m.gid):false,ck:false,etat:''}) }
+    }
+    rows.forEach(r=>r.ck=r.photo&&!!r.gid&&!r.deja);
+    ELIC.rows=rows; ELIC.msg=rows.length?'':'Aucune licence trouvée dans ce PDF : il faut le PDF des e-licences téléchargé depuis le site de la FFG.';
+  }catch(e){ ELIC.msg='Lecture impossible : '+(isNetErr(e)||/import|module|fetch/i.test(e.message||'')?'il faut une connexion internet pour lire le PDF.':(e.message||e)) }
+  ELIC.busy=false; if(UI.view==='lic') renderMain();
+}
+async function elicGo(){
+  const todo=(ELIC.rows||[]).filter(r=>r.ck&&r.gid&&r.etat!=='ok'); if(!todo.length) return;
+  ELIC.busy=true; renderMain(); let n=0, nl=0;
+  for(const r of todo){
+    try{ r.etat='…'; await filUpload(r.gid,'autre',r.file,true); r.etat='ok'; r.deja=true; r.ck=false; n++;
+      if(!(LIC.lic||[]).some(x=>x.licencie_id===r.gid&&x.federation==='FFG'&&x.numero)){
+        const u=await sb.from('licences_federales').upsert({club_id:CLUB.id,licencie_id:r.gid,saison:SAISON,federation:'FFG',numero:r.num},{onConflict:'licencie_id,saison,federation'}).select('id,licencie_id,federation,numero');
+        if(!u.error){ LIC.lic=(LIC.lic||[]).filter(x=>!(x.licencie_id===r.gid&&x.federation==='FFG')).concat(u.data); nl++ } } }
+    catch(e){ r.etat='Erreur : '+(e.message||e) }
+  }
+  ELIC.busy=false; toast(`${n} licence${n>1?'s':''} jointe${n>1?'s':''} aux fiches${nl?` · ${nl} numéro${nl>1?'s':''} de licence FFG ajouté${nl>1?'s':''}`:''}`); renderMain();
+}
+function elicCard(){
+  if(!licEdit()) return '';
+  const R=ELIC.rows, nck=R?R.filter(r=>r.ck).length:0;
+  const tab=R&&R.length?`${ELIC.saison&&ELIC.saison!==SAISON?`<div class="warn" style="margin:8px 0">⚠ Ces licences sont de la saison ${esc(ELIC.saison)}, l’appli est sur ${SAISON}.</div>`:''}
+    <div class="ltwrap"><table class="ltb"><thead><tr><th></th><th>Licence</th><th>N°</th><th>Photo</th><th>Gym dans l’appli</th><th></th></tr></thead><tbody>${R.map((r,i)=>{
+      const g=r.gid&&S.gyms.find(x=>x.id===r.gid);
+      const st=r.etat==='ok'?'<span class="lb ok">✓ jointe</span>':r.etat&&r.etat!=='…'?`<span class="lb warn">${esc(r.etat)}</span>`:r.etat==='…'?'<span class="hint">Envoi…</span>'
+        :!r.photo?'<span class="hint">sans photo : écartée</span>':!r.gid?`<span class="lb warn">${r.how==='plusieurs'?'plusieurs gyms possibles':'gym introuvable'}</span>`:r.deja?'<span class="hint">déjà jointe</span>':r.how==='nom'?'<span class="hint">trouvée par le nom · le n° sera ajouté</span>':'';
+      return `<tr><td><input type="checkbox" data-elic-ck="${i}" ${r.ck?'checked':''} ${!r.photo||!r.gid||r.etat==='ok'||ELIC.busy?'disabled':''} aria-label="Joindre"></td>
+        <td><a href="${r.url}" target="_blank" rel="noopener" title="Voir l’image découpée">${esc(r.nom)}</a>${r.nais?` <span class="hint">${r.nais.split('-').reverse().join('/')}</span>`:''}</td><td>${esc(r.num)}</td>
+        <td>${r.photo?'✓':'—'}</td><td>${g?esc(gymName(g)):'—'}</td><td>${st}</td></tr>` }).join('')}</tbody></table></div>
+    <div class="lfoot" style="margin-top:10px"><button class="btn primary" data-elic-go="1" ${!nck||ELIC.busy?'disabled':''}>📎 Joindre ${nck} licence${nck>1?'s':''} aux fiches</button></div>`:'';
+  return `<details class="card addc" id="eLic" style="margin-bottom:16px" ${ELIC.open?'open':''}><summary><b>📥 Importer les e-licences FFG</b></summary><div style="margin-top:10px">
+    <div class="hint" style="margin-bottom:8px">Choisis le PDF des licences du club téléchargé sur le site de la FFG (par exemple celui d’une compétition). Chaque licence avec photo est découpée en image et jointe dans « Autres documents » de la gym, retrouvée par son numéro de licence (sinon par son nom et sa date de naissance). Tu vérifies la liste avant l’envoi.</div>
+    <label class="btn sm ${R?'':'primary '}filup">📄 Choisir le PDF<input type="file" accept="application/pdf,.pdf" data-elic="1" hidden ${ELIC.busy?'disabled':''}></label>
+    ${ELIC.busy&&!R?'<span class="hint"> Lecture du PDF…</span>':''}${ELIC.msg&&!ELIC.busy?`<div class="warn" style="margin-top:8px">${esc(ELIC.msg)}</div>`:''}${tab}</div></details>`;
+}
+document.addEventListener('change',ev=>{ const t=ev.target;
+  if(t.dataset&&t.dataset.elic&&t.files&&t.files[0]){ const f=t.files[0]; t.value=''; elicRead(f); return }
+  if(t.dataset&&t.dataset.elicCk!=null&&ELIC.rows){ ELIC.rows[+t.dataset.elicCk].ck=t.checked; const b=document.querySelector('[data-elic-go]'), n=ELIC.rows.filter(r=>r.ck).length; if(b){ b.disabled=!n; b.textContent=`📎 Joindre ${n} licence${n>1?'s':''} aux fiches` } } });
+document.addEventListener('click',ev=>{ if(ev.target.closest&&ev.target.closest('[data-elic-go]')){ ev.preventDefault(); elicGo() } });
+document.addEventListener('toggle',ev=>{ if(ev.target&&ev.target.id==='eLic') ELIC.open=ev.target.open },true);
 document.addEventListener('change',ev=>{ const t=ev.target.closest&&ev.target.closest('[data-fup]'); if(!t||!t.files||!t.files[0]) return; const file=t.files[0]; t.value=''; filUpload(t.dataset.fgid,t.dataset.fup,file) });
 document.addEventListener('click',async ev=>{
   const o=ev.target.closest&&ev.target.closest('[data-fopen],[data-fdel]'); if(!o) return; ev.preventDefault();
