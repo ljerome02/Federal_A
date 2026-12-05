@@ -228,6 +228,18 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .eqname{font-weight:700;min-width:200px;flex:1 1 200px}
 .eqm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 .eqchip{display:inline-flex;align-items:center;gap:4px}
+.licgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.lict{border:1px solid var(--line,#e3e7ea);border-radius:10px;padding:8px;background:#fff}
+.lict .lnm{font-weight:600;margin-bottom:6px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.lict img{width:100%;border-radius:6px;display:block;cursor:zoom-in;background:#f4f6f8;aspect-ratio:516/162;object-fit:contain}
+.lict .lnone{aspect-ratio:516/162;border:1px dashed #cfd6dc;border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;padding:6px}
+.licbox{position:fixed;inset:0;background:rgba(10,14,20,.94);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;touch-action:pan-y}
+.licbox img{max-width:100%;max-height:78vh;border-radius:8px;background:#fff}
+.licbox .lbt{color:#fff;font-size:18px;margin:10px 0 4px;text-align:center}
+.licbox .lbs{color:#cdd5dd;font-size:13px;text-align:center}
+.licbox button{position:absolute;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:24px;cursor:pointer}
+.licbox .lbx{top:12px;right:12px}.licbox .lbp{left:10px;top:50%}.licbox .lbn{right:10px;top:50%}
+@media print{.licbox,.side,.nav,.licbar{display:none!important}.lict{break-inside:avoid}}
 .eqchip button{border:0;background:none;cursor:pointer;color:var(--muted);padding:0 2px}
 .linkbtn{border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left}.linkbtn:hover{text-decoration:underline}
 .okline{color:#2a8a49;font-size:13px;margin-top:4px}
@@ -1809,6 +1821,7 @@ function renderMain1(){
   if(UI.view==='stats'){ m.innerHTML=renderStats(); statMapDraw(); return }
   if(UI.view==='comm'){ m.innerHTML=renderComm(); return }
   if(UI.view==='music'){ m.innerHTML=renderMusic(); return }
+  if(UI.view==='licv'){ m.innerHTML=renderLicv(); licvLoadImgs(); return }
   if(UI.view==='param'){ m.innerHTML=renderParam(); return }
   if(UI.view==='uteams'){ m.innerHTML=renderUTeams(); return }
   if(UI.view==='umvt'){ m.innerHTML=renderUMvt(); const aw=m.querySelector('.ufarcw'); if(aw&&aw.scrollWidth>aw.clientWidth){ const pk=aw.querySelector('.ufnd.pk rect'); aw.scrollLeft=pk?(+pk.getAttribute('x')+100)/1640*aw.scrollWidth-aw.clientWidth/2:(aw.scrollWidth-aw.clientWidth)/2 } return }
@@ -3926,7 +3939,7 @@ function navList(){
   if(licPay()) L.push(['pay','Paiements','💶','#fff3e2']);
   L.push(['comm','Messages','💬','#efe8ff'],
     ['sec','Compétition'],['fed'],
-    [V.teams,'Équipes','🏅','#fde8f1',F==='FFG'?'Équipes':'Équipes UFOLEP'],[V.mvt,'Mouvements','🤸','#e6f0f0',F==='FFG'?'Mouvements':'Mouvements UFOLEP'],[V.res,'Résultats','🏆','#fff3d6',F==='FFG'?'Résultats':'Résultats UFOLEP'],['music','Musiques de sol','🎵','#f3e8ff','Musiques'],
+    [V.teams,'Équipes','🏅','#fde8f1',F==='FFG'?'Équipes':'Équipes UFOLEP'],[V.mvt,'Mouvements','🤸','#e6f0f0',F==='FFG'?'Mouvements':'Mouvements UFOLEP'],[V.res,'Résultats','🏆','#fff3d6',F==='FFG'?'Résultats':'Résultats UFOLEP'],['music','Musiques de sol','🎵','#f3e8ff','Musiques'],['licv','Licences','🪪','#e8f0ff','Licences'],
     ['sec','Pilotage'],['stats','Statistiques','📊','#e7f5ff'],['doc','Dossier subventions','📄','#eaf6ef','Subventions'],
     ['end'],['param','Paramètres','⚙️','#eef1f5']);
   return L;
@@ -3937,8 +3950,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.5', APP_DATE='2026-12-05';
+const APP_VER='2.5.1', APP_DATE='2026-12-05';
 const APP_LOG=[
+  ['2.5.1','2026-12-05',['Compétition › Licences : les licences jointes sont regroupées par équipe (ou par catégorie pour une compétition choisie), affichables en plein écran pour le contrôle, imprimables et disponibles sans réseau une fois chargées','Bouton « 🪪 Licences » sur chaque compétition']],
   ['2.5','2026-12-05',['Adhérents : « Importer les e-licences FFG » — le PDF des licences est découpé, chaque licence avec photo est jointe à la fiche de la gym (retrouvée par son numéro de licence ou son nom)']],
   ['2.4.4','2026-12-05',['Présences : correction — au-delà de 1000 pointages, les plus récents n’étaient pas relus sur les autres appareils (lecture par pages)','Covoiturage : même protection pour les réponses et disponibilités']],
   ['2.4.3','2026-12-01',['UFOLEP – Équipes : les gymnastes sont regroupées sous le nom de leur équipe (comme en FFG), avec ajout et retrait directement dans chaque équipe']],
@@ -4570,6 +4584,82 @@ async function filUpload(gid,t,file,quiet){
   finally{ FIL.busy.delete(k); filPaint() }
   return ok;
 }
+/* ---------- licences en compétition : regroupées par équipe (ou par catégorie pour une compétition individuelle) ----------
+   Les images sont celles jointes dans « Autres documents » (fichiers nommés Licence_FFG… / Licence_UFOLEP…).
+   Elles sont gardées sur l'appareil (cache) pour s'afficher même sans réseau dans le gymnase. */
+let LICV={src:'',u:{},err:{},box:null,list:[]};
+const LICV_CACHE='fa-licences', licvLsK=()=>'fa-licv-'+(CLUB&&CLUB.id);
+const licvFiles=(gid,fed)=>{ const re=fed==='UFOLEP'?/^Licence_UFOLEP/i:/^Licence_FFG/i; return (FIL.ok===true?FIL.rows:(lsGet(licvLsK())||[])).filter(f=>f.licencie_id===gid&&re.test(f.nom||'')).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))) };
+function licvGroups(fed){
+  const src=LICV.src&&CR.comps.find(c=>c.id===LICV.src&&c.federation===fed), G=[];
+  const gy=id=>S.gyms.find(g=>g.id===id);
+  if(src){ const rs=crResOf(src.id).map(r=>({r,g:gy(r.licencie_id)})).filter(x=>x.g);
+    if(rs.length){ const byEq=rs.some(x=>x.r.equipe), key=x=>byEq?(x.r.equipe||'Individuelles'):(x.r.categorie||'Sans catégorie');
+      [...new Set(rs.map(key))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true})).forEach(k=>G.push({t:k,s:'',gs:rs.filter(x=>key(x)===k).map(x=>x.g)}));
+      return G } }
+  if(fed==='UFOLEP'){ ufEnsure();
+    UF.eq.slice().sort((a,b)=>a.nom.localeCompare(b.nom,'fr')).forEach(t=>G.push({t:t.nom,s:`${UF_PROGS[t.programme||'GAF']?(t.programme||'GAF'):''} · ${t.evolution||''}`,gs:UF.eng.filter(e=>e.equipe_id===t.id).map(e=>gy(e.licencie_id)).filter(Boolean)}));
+    const ind=UF.eng.filter(e=>!e.equipe_id).map(e=>gy(e.licencie_id)).filter(Boolean); if(ind.length) G.push({t:'Individuelles',s:'',gs:ind});
+  } else {
+    S.teams.slice().sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true})).forEach(t=>G.push({t:t.name,s:t.cat&&catName(t.cat)!=='—'?catName(t.cat):'',gs:S.gyms.filter(g=>g.team===t.id)}));
+    const ind=S.gyms.filter(g=>!g.team&&(['indiv','equipe_indiv'].includes(g.compet)||licvFiles(g.id,'FFG').length)); if(ind.length) G.push({t:'Individuelles et sans équipe',s:'',gs:ind});
+  }
+  G.forEach(x=>x.gs.sort((a,b)=>norm(a.nom).localeCompare(norm(b.nom))||norm(a.prenom).localeCompare(norm(b.prenom))));
+  return G.filter(x=>x.gs.length);
+}
+function renderLicv(){
+  if(LIC.club!==(CLUB&&CLUB.id)){ LIC=licNew(); LIC.club=CLUB&&CLUB.id }
+  if(!LIC.loaded&&!LIC.loading) loadLic().then(()=>{ if(UI.view==='licv') renderMain() });
+  if(FIL.club!==(CLUB&&CLUB.id)||FIL.ok===null) filEnsure().then(()=>{ if(FIL.ok===true) lsSet(licvLsK(),FIL.rows.filter(f=>/^Licence_/i.test(f.nom||''))); if(UI.view==='licv') renderMain() });
+  crEnsure();
+  const fed=navFed(), comps=CR.comps.filter(c=>c.federation===fed).sort((a,b)=>String(a.date_comp).localeCompare(String(b.date_comp)));
+  if(LICV.src&&!comps.some(c=>c.id===LICV.src)) LICV.src='';
+  const G=licvGroups(fed); LICV.list=[];
+  const num=gid=>((LIC.lic||[]).find(l=>l.licencie_id===gid&&l.federation===fed)||{}).numero;
+  const body=G.map(x=>`<div class="card" style="margin-bottom:14px"><h3>${esc(x.t)} ${x.s?`<span class="hint">${esc(x.s)}</span>`:''} <span class="hint">· ${x.gs.length} gym.</span></h3><div class="licgrid">${x.gs.map(g=>{
+      const f=licvFiles(g.id,fed)[0], n=num(g.id); if(f) LICV.list.push({f,g,grp:x.t});
+      const img=f?(LICV.u[f.id]?`<img src="${LICV.u[f.id]}" alt="Licence de ${esc(gymName(g))}" data-licv-open="${f.id}">`:`<div class="lnone" data-licv-img="${f.id}">${LICV.err[f.id]?'Image indisponible hors connexion':'Chargement…'}</div>`)
+        :`<div class="lnone">Pas de licence jointe${n?`<br><b>N° ${esc(n)}</b>`:''}</div>`;
+      return `<div class="lict"><div class="lnm"><span>${esc(g.nom||'')} ${esc(g.prenom||'')}</span>${n?`<span class="hint">${esc(n)}</span>`:''}</div>${img}</div>` }).join('')}</div></div>`).join('');
+  const nImg=LICV.list.length, nG=G.reduce((a,x)=>a+x.gs.length,0);
+  return compTabs()+`<div class="gymhead"><div><h2 class="name">Licences ${fed}</h2><div class="meta">${nImg} licence(s) jointe(s) sur ${nG} gym(s) · touche une licence pour l’afficher en grand</div></div></div>
+    <div class="card licbar" style="margin-bottom:14px"><div class="lfoot" style="flex-wrap:wrap;gap:8px"><label>Afficher <select data-licv-src="1"><option value="">Par équipe (toutes)</option>${comps.map(c=>`<option value="${c.id}" ${LICV.src===c.id?'selected':''}>${esc(crDateC(c))} · ${esc(c.nom)}${c.lieu?' · '+esc(c.lieu):''}</option>`).join('')}</select></label>
+      ${nImg?'<button class="btn sm primary" data-licv-show="0">▶ Présenter en plein écran</button><button class="btn sm" data-licv-print="1">🖨 Imprimer</button>':''}</div>
+      <div class="hint" style="margin-top:6px">Les licences s’ajoutent depuis Adhérents › « Importer les e-licences FFG », ou à la main dans « Autres documents » d’une fiche (fichier nommé « Licence_FFG… »). Une fois affichées ici avec du réseau, elles restent disponibles sur cet appareil sans connexion.</div></div>
+    ${!LIC.loaded||FIL.loading?'<div class="hint">Chargement…</div>':body||'<div class="card empty">Aucune gym à afficher : crée des équipes ou choisis une compétition.</div>'}`;
+}
+async function licvImg(f){
+  if(LICV.u[f.id]) return LICV.u[f.id]; let blob=null;
+  try{ const c=await caches.open(LICV_CACHE), hit=await c.match('/licence/'+f.id); if(hit) blob=await hit.blob() }catch(e){}
+  if(!blob){ const r=await sb.storage.from(FIL_B).createSignedUrl(f.chemin,600); if(r.error) throw r.error; blob=await (await fetch(r.data.signedUrl)).blob();
+    try{ const c=await caches.open(LICV_CACHE); await c.put('/licence/'+f.id,new Response(blob,{headers:{'Content-Type':f.mime||'image/jpeg'}})) }catch(e){} }
+  return LICV.u[f.id]=URL.createObjectURL(blob);
+}
+async function licvLoadImgs(){
+  for(const {f} of LICV.list){ if(LICV.u[f.id]||LICV.err[f.id]) continue;
+    try{ const u=await licvImg(f); document.querySelectorAll(`[data-licv-img="${f.id}"]`).forEach(el=>{ el.outerHTML=`<img src="${u}" alt="Licence" data-licv-open="${f.id}">` }) }
+    catch(e){ LICV.err[f.id]=1; document.querySelectorAll(`[data-licv-img="${f.id}"]`).forEach(el=>el.textContent='Image indisponible hors connexion') } }
+}
+function licvBox(i){
+  const L=LICV.list; if(!L.length) return; i=(i+L.length)%L.length; LICV.box=i; const x=L[i];
+  let b=document.getElementById('licBox'); if(!b){ b=document.createElement('div'); b.id='licBox'; b.className='licbox'; document.body.appendChild(b) }
+  b.innerHTML=`<button class="lbx" data-licv-close="1" aria-label="Fermer">✕</button>${L.length>1?'<button class="lbp" data-licv-prev="1" aria-label="Précédente">‹</button><button class="lbn" data-licv-next="1" aria-label="Suivante">›</button>':''}
+    ${LICV.u[x.f.id]?`<img src="${LICV.u[x.f.id]}" alt="Licence">`:'<div class="lbs">Chargement…</div>'}<div class="lbt">${esc(x.g.nom||'')} ${esc(x.g.prenom||'')}</div><div class="lbs">${esc(x.grp)} · ${i+1} / ${L.length}</div>`;
+  if(!LICV.u[x.f.id]) licvImg(x.f).then(()=>{ if(LICV.box===i) licvBox(i) }).catch(()=>{});
+}
+const licvClose=()=>{ LICV.box=null; const b=document.getElementById('licBox'); if(b) b.remove() };
+document.addEventListener('click',ev=>{ const t=ev.target.closest&&ev.target.closest('[data-licv-open],[data-licv-show],[data-licv-close],[data-licv-prev],[data-licv-next],[data-licv-print],[data-licv-comp]'); if(!t) return;
+  const d=t.dataset; ev.preventDefault();
+  if(d.licvComp){ LICV.src=d.licvComp; UI.fed=d.licvFed||UI.fed; UI.view='licv'; renderMain(); return }
+  if(d.licvPrint){ window.print(); return }
+  if(d.licvClose){ licvClose(); return }
+  if(d.licvPrev||d.licvNext){ licvBox(LICV.box+(d.licvNext?1:-1)); return }
+  if(d.licvShow!=null){ licvBox(0); return }
+  if(d.licvOpen){ licvBox(Math.max(0,LICV.list.findIndex(x=>x.f.id===d.licvOpen))) } });
+document.addEventListener('change',ev=>{ const t=ev.target; if(t.dataset&&t.dataset.licvSrc){ LICV.src=t.value; renderMain() } });
+document.addEventListener('keydown',ev=>{ if(LICV.box==null||!document.getElementById('licBox')) return; if(ev.key==='Escape') licvClose(); else if(ev.key==='ArrowRight') licvBox(LICV.box+1); else if(ev.key==='ArrowLeft') licvBox(LICV.box-1) });
+(()=>{ let x0=null; document.addEventListener('touchstart',e=>{ if(e.target.closest&&e.target.closest('#licBox')) x0=e.touches[0].clientX },{passive:true});
+  document.addEventListener('touchend',e=>{ if(x0==null||LICV.box==null) return; const dx=e.changedTouches[0].clientX-x0; x0=null; if(Math.abs(dx)>50) licvBox(LICV.box+(dx<0?1:-1)) },{passive:true}) })();
 /* ---------- import des e-licences FFG (PDF « Licences du club » d'une compétition) ----------
    Chaque licence est repérée par son numéro, rattachée à la gym (numéro de licence, sinon nom + date de naissance),
    découpée en image et jointe dans « Autres documents ». Les licences sans photo sont écartées. */
@@ -5351,7 +5441,7 @@ const ufHasUfo=gid=>LIC.loaded&&!LIC.err&&LIC.lic&&!!licOf(gid,'UFOLEP');
 function ufEnsure(){
   if(!CLUB) return false;
   if(UF.club!==CLUB.id){ UF={...UF,club:CLUB.id,loaded:false,loading:false,ok:null,eq:[],eng:[],mv:{},sel:null} }
-  if(!UF.loaded&&!UF.loading) ufLoad().then(()=>{ if(['uteams','umvt','usum','cresu','music'].includes(UI.view)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input:not([type=checkbox]),textarea'))) renderMain() });
+  if(!UF.loaded&&!UF.loading) ufLoad().then(()=>{ if(['uteams','umvt','usum','cresu','music','licv'].includes(UI.view)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input:not([type=checkbox]),textarea'))) renderMain() });
   return UF.loaded;
 }
 async function ufLoad(){
@@ -5749,7 +5839,7 @@ const crShort=c=>`${c.federation} · ${c.niveau||''} · ${c.nom}`;
 function crEnsure(){
   if(!CLUB) return false;
   if(CR.club!==CLUB.id) CR={...CR,club:CLUB.id,loaded:false,loading:false,ok:null,comps:[],res:[],eqs:[],docs:[],docsErr:'',sel:{FFG:null,UFOLEP:null}};
-  if(!CR.loaded&&!CR.loading) crLoad().then(()=>{ if(['cresf','cresu','pres'].includes(UI.view)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input,select,textarea'))) renderMain() });
+  if(!CR.loaded&&!CR.loading) crLoad().then(()=>{ if(['cresf','cresu','pres','licv'].includes(UI.view)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input,select,textarea'))) renderMain() });
   return CR.loaded;
 }
 async function crLoad(){
@@ -5919,7 +6009,7 @@ function crCompHtml(fed,cid){
   const gymList=(fed==='FFG'?S.gyms:(typeof ufGyms==='function'?ufGyms():[])).filter(g=>!already.has(g.id)).sort(byName);
   const asel=ind&&INDIV_CATS.includes(CR.agesel)?CR.agesel:'', gymShown=asel?gymList.filter(g=>indivCat(ageOf(g))===asel):gymList;
   const ageList=ind?INDIV_CATS.map(l=>[l,S.gyms.filter(g=>!already.has(g.id)&&g.compet!=='aucune'&&indivCat(ageOf(g))===l).length]):[];
-  return `<div class="card"><div class="crbar"><button class="btn sm" data-cr-back="1">← Toutes les compétitions</button><div style="flex:1"></div>${ed?'<button class="btn sm" data-cr-del="1">Supprimer la compétition</button>':''}</div>
+  return `<div class="card"><div class="crbar"><button class="btn sm" data-cr-back="1">← Toutes les compétitions</button><div style="flex:1"></div><button class="btn sm" data-licv-comp="${cid}" data-licv-fed="${fed}" title="Licences des gyms engagées, à montrer au contrôle">🪪 Licences</button> ${ed?'<button class="btn sm" data-cr-del="1">Supprimer la compétition</button>':''}</div>
     <div class="lgrid" style="margin-top:10px"><label>Nom<input data-cr-c="nom" value="${esc(c.nom)}" ${dis}></label><label>Date<input type="date" data-cr-c="date_comp" value="${c.date_comp||''}" ${dis}><span class="cbx" style="margin-top:4px"><input type="checkbox" data-cr-inc="1" ${c.date_incertaine?'checked':''} ${dis}> ou le lendemain (jour à confirmer)</span></label>
       <label>Lieu<input data-cr-c="lieu" value="${esc(c.lieu||'')}" ${dis}></label>${fed==='FFG'?`<label>Formule<select data-cr-form="1" ${dis}>${Object.entries(CR_FORM).map(([k,l])=>`<option value="${k}" ${form===k?'selected':''}>${l}</option>`).join('')}</select></label>`:''}<label>Niveau<select data-cr-c="niveau" ${dis}>${(c.niveau&&!crNivs(fed).includes(c.niveau)?[c.niveau,...crNivs(fed)]:crNivs(fed)).map(n=>`<option ${c.niveau===n?'selected':''}>${n}</option>`).join('')}</select></label></div></div>
     ${crDocsHtml(cid,ed)}
