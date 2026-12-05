@@ -240,6 +240,18 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .licbox button{position:absolute;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:24px;cursor:pointer}
 .licbox .lbx{top:12px;right:12px}.licbox .lbp{left:10px;top:50%}.licbox .lbn{right:10px;top:50%}
 @media print{.licbox,.side,.nav,.licbar{display:none!important}.lict{break-inside:avoid}}
+.licsheet{position:fixed;inset:0;z-index:1001;background:#5b6570;overflow:auto;padding:16px 8px}
+.licsheet .shbar{max-width:210mm;margin:0 auto 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.licsheet .shbar .shx{margin-left:auto}
+.licsheet .page{background:#fff;color:#111;max-width:210mm;min-height:297mm;margin:0 auto 14px;padding:12mm 14mm;box-shadow:0 2px 14px rgba(0,0,0,.35);box-sizing:border-box}
+.licsheet .shh{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1f2a6b;padding-bottom:6px;margin-bottom:8mm}
+.licsheet .shh h1{font-size:20px;margin:0;color:#1f2a6b}.licsheet .shh .shs{font-size:12px;color:#444;text-align:right}
+.licsheet .shi{margin:0 0 5mm;break-inside:avoid;page-break-inside:avoid}
+.licsheet .shi img{width:100%;display:block;border:1px solid #d5d9e0}
+.licsheet .shi .shn{font-size:11px;color:#555;margin-bottom:2px}
+.licsheet .shm{border:1px dashed #b9c0c8;padding:10px;font-size:13px;color:#555;text-align:center}
+@media print{@page{size:A4;margin:10mm} body.licprint>*:not(#licSheet){display:none!important} body.licprint #licSheet{position:static;background:#fff;padding:0;overflow:visible}
+ body.licprint .shbar{display:none!important} body.licprint .page{box-shadow:none;margin:0;padding:0;min-height:0;max-width:none;page-break-after:always} body.licprint .page:last-child{page-break-after:auto}}
 .eqchip button{border:0;background:none;cursor:pointer;color:var(--muted);padding:0 2px}
 .linkbtn{border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left}.linkbtn:hover{text-decoration:underline}
 .okline{color:#2a8a49;font-size:13px;margin-top:4px}
@@ -3950,8 +3962,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.5.1', APP_DATE='2026-12-05';
+const APP_VER='2.5.2', APP_DATE='2026-12-05';
 const APP_LOG=[
+  ['2.5.2','2026-12-05',['Licences : « 📄 Feuille PDF » par équipe — feuille A4 avec les licences l’une sous l’autre, à imprimer ou enregistrer en PDF ; « Feuilles PDF (toutes) » fait une page par équipe']],
   ['2.5.1','2026-12-05',['Compétition › Licences : les licences jointes sont regroupées par équipe (ou par catégorie pour une compétition choisie), affichables en plein écran pour le contrôle, imprimables et disponibles sans réseau une fois chargées','Bouton « 🪪 Licences » sur chaque compétition']],
   ['2.5','2026-12-05',['Adhérents : « Importer les e-licences FFG » — le PDF des licences est découpé, chaque licence avec photo est jointe à la fiche de la gym (retrouvée par son numéro de licence ou son nom)']],
   ['2.4.4','2026-12-05',['Présences : correction — au-delà de 1000 pointages, les plus récents n’étaient pas relus sur les autres appareils (lecture par pages)','Covoiturage : même protection pour les réponses et disponibilités']],
@@ -4616,7 +4629,8 @@ function renderLicv(){
   if(LICV.src&&!comps.some(c=>c.id===LICV.src)) LICV.src='';
   const G=licvGroups(fed); LICV.list=[];
   const num=gid=>((LIC.lic||[]).find(l=>l.licencie_id===gid&&l.federation===fed)||{}).numero;
-  const body=G.map(x=>`<div class="card" style="margin-bottom:14px"><h3>${esc(x.t)} ${x.s?`<span class="hint">${esc(x.s)}</span>`:''} <span class="hint">· ${x.gs.length} gym.</span></h3><div class="licgrid">${x.gs.map(g=>{
+  LICV.groups=G;
+  const body=G.map((x,gi)=>`<div class="card" style="margin-bottom:14px"><h3 style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span>${esc(x.t)} ${x.s?`<span class="hint">${esc(x.s)}</span>`:''} <span class="hint">· ${x.gs.length} gym.</span></span><button class="btn sm" data-licv-sheet="${gi}" style="margin-left:auto" title="Feuille A4 avec les licences de l’équipe l’une sous l’autre, à imprimer ou enregistrer en PDF">📄 Feuille PDF</button></h3><div class="licgrid">${x.gs.map(g=>{
       const f=licvFiles(g.id,fed)[0], n=num(g.id); if(f) LICV.list.push({f,g,grp:x.t});
       const img=f?(LICV.u[f.id]?`<img src="${LICV.u[f.id]}" alt="Licence de ${esc(gymName(g))}" data-licv-open="${f.id}">`:`<div class="lnone" data-licv-img="${f.id}">${LICV.err[f.id]?'Image indisponible hors connexion':'Chargement…'}</div>`)
         :`<div class="lnone">Pas de licence jointe${n?`<br><b>N° ${esc(n)}</b>`:''}</div>`;
@@ -4624,7 +4638,7 @@ function renderLicv(){
   const nImg=LICV.list.length, nG=G.reduce((a,x)=>a+x.gs.length,0);
   return compTabs()+`<div class="gymhead"><div><h2 class="name">Licences ${fed}</h2><div class="meta">${nImg} licence(s) jointe(s) sur ${nG} gym(s) · touche une licence pour l’afficher en grand</div></div></div>
     <div class="card licbar" style="margin-bottom:14px"><div class="lfoot" style="flex-wrap:wrap;gap:8px"><label>Afficher <select data-licv-src="1"><option value="">Par équipe (toutes)</option>${comps.map(c=>`<option value="${c.id}" ${LICV.src===c.id?'selected':''}>${esc(crDateC(c))} · ${esc(c.nom)}${c.lieu?' · '+esc(c.lieu):''}</option>`).join('')}</select></label>
-      ${nImg?'<button class="btn sm primary" data-licv-show="0">▶ Présenter en plein écran</button><button class="btn sm" data-licv-print="1">🖨 Imprimer</button>':''}</div>
+      ${nImg?'<button class="btn sm primary" data-licv-show="0">▶ Présenter en plein écran</button><button class="btn sm" data-licv-sheet="*" title="Une feuille A4 par équipe, licences l’une sous l’autre">📄 Feuilles PDF (toutes)</button><button class="btn sm" data-licv-print="1">🖨 Imprimer la page</button>':''}</div>
       <div class="hint" style="margin-top:6px">Les licences s’ajoutent depuis Adhérents › « Importer les e-licences FFG », ou à la main dans « Autres documents » d’une fiche (fichier nommé « Licence_FFG… »). Une fois affichées ici avec du réseau, elles restent disponibles sur cet appareil sans connexion.</div></div>
     ${!LIC.loaded||FIL.loading?'<div class="hint">Chargement…</div>':body||'<div class="card empty">Aucune gym à afficher : crée des équipes ou choisis une compétition.</div>'}`;
 }
@@ -4660,6 +4674,27 @@ document.addEventListener('change',ev=>{ const t=ev.target; if(t.dataset&&t.data
 document.addEventListener('keydown',ev=>{ if(LICV.box==null||!document.getElementById('licBox')) return; if(ev.key==='Escape') licvClose(); else if(ev.key==='ArrowRight') licvBox(LICV.box+1); else if(ev.key==='ArrowLeft') licvBox(LICV.box-1) });
 (()=>{ let x0=null; document.addEventListener('touchstart',e=>{ if(e.target.closest&&e.target.closest('#licBox')) x0=e.touches[0].clientX },{passive:true});
   document.addEventListener('touchend',e=>{ if(x0==null||LICV.box==null) return; const dx=e.changedTouches[0].clientX-x0; x0=null; if(Math.abs(dx)>50) licvBox(LICV.box+(dx<0?1:-1)) },{passive:true}) })();
+/* feuille A4 : licences d'une équipe l'une sous l'autre (impression ou « Enregistrer en PDF ») */
+function licvSheetHtml(){
+  const fed=navFed(), comp=LICV.src&&CR.comps.find(c=>c.id===LICV.src), G=LICV.sheet==='*'?LICV.groups:[LICV.groups[+LICV.sheet]].filter(Boolean);
+  const pages=G.map(x=>{ const items=x.gs.map(g=>{ const f=licvFiles(g.id,fed)[0], n=((LIC.lic||[]).find(l=>l.licencie_id===g.id&&l.federation===fed)||{}).numero;
+      return `<div class="shi"><div class="shn">${esc(g.nom||'')} ${esc(g.prenom||'')}${n?' · '+esc(n):''}</div>${f&&LICV.u[f.id]?`<img src="${LICV.u[f.id]}" alt="Licence">`:`<div class="shm">${f?'Chargement de la licence…':'Pas de licence jointe'}${n?` — n° ${esc(n)}`:''}</div>`}</div>` }).join('');
+    return `<div class="page"><div class="shh"><div><h1>${esc(x.t)}</h1><div style="font-size:12px;color:#444">${esc(CLUB&&CLUB.nom||'La Chaunoise')} · Licences ${fed} ${esc(SAISON)}${x.s?' · '+esc(x.s):''}</div></div>
+      <div class="shs">${comp?`${esc(comp.nom)}<br>${esc(crDateC(comp))}${comp.lieu?' · '+esc(comp.lieu):''}`:''}<br>${x.gs.length} gymnaste${x.gs.length>1?'s':''}</div></div>${items}</div>` }).join('');
+  return `<div class="shbar"><button class="btn primary" data-licv-sprint="1">🖨 Imprimer / Enregistrer en PDF</button><span style="color:#fff;font-size:13px">Dans la fenêtre d’impression, choisis « Enregistrer au format PDF » pour garder le fichier.</span><button class="btn shx" data-licv-sclose="1">✕ Fermer</button></div>${pages}`;
+}
+async function licvSheet(k){
+  LICV.sheet=k; let el=document.getElementById('licSheet'); if(!el){ el=document.createElement('div'); el.id='licSheet'; el.className='licsheet'; document.body.appendChild(el) }
+  el.innerHTML=licvSheetHtml(); el.scrollTop=0;
+  const fed=navFed(), G=k==='*'?LICV.groups:[LICV.groups[+k]].filter(Boolean), fs=G.flatMap(x=>x.gs.map(g=>licvFiles(g.id,fed)[0]).filter(Boolean)).filter(f=>!LICV.u[f.id]);
+  if(fs.length){ for(const f of fs){ try{ await licvImg(f) }catch(e){} } if(LICV.sheet===k&&document.getElementById('licSheet')) el.innerHTML=licvSheetHtml() }
+}
+const licvSheetClose=()=>{ LICV.sheet=null; document.body.classList.remove('licprint'); const el=document.getElementById('licSheet'); if(el) el.remove() };
+document.addEventListener('click',ev=>{ const t=ev.target.closest&&ev.target.closest('[data-licv-sheet],[data-licv-sprint],[data-licv-sclose]'); if(!t) return; ev.preventDefault(); const d=t.dataset;
+  if(d.licvSheet!=null){ licvSheet(d.licvSheet); return }
+  if(d.licvSclose){ licvSheetClose(); return }
+  if(d.licvSprint){ document.body.classList.add('licprint'); const off=()=>{ document.body.classList.remove('licprint'); window.removeEventListener('afterprint',off) }; window.addEventListener('afterprint',off); window.print(); setTimeout(off,1500) } });
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&LICV.sheet!=null&&document.getElementById('licSheet')&&!document.getElementById('licBox')) licvSheetClose() });
 /* ---------- import des e-licences FFG (PDF « Licences du club » d'une compétition) ----------
    Chaque licence est repérée par son numéro, rattachée à la gym (numéro de licence, sinon nom + date de naissance),
    découpée en image et jointe dans « Autres documents ». Les licences sans photo sont écartées. */
