@@ -2556,6 +2556,8 @@ function presPickGroupe(){
   const j=(new Date().getDay()||7), last=lsGet('fa-pres-groupe');
   PRES.groupe=(PRES.groupes.find(g=>presSessionOn(g.id,isoToday()).length)||PRES.groupes.find(g=>g.jour===j)||PRES.groupes.find(g=>g.id===last)||PRES.groupes[0]||{}).id||null;
 }
+/* Supabase renvoie au plus 1000 lignes par requête : on lit par pages, dans un ordre stable */
+async function sbAll(mk,step=1000){ let out=[]; for(let from=0;;from+=step){ const r=await mk().range(from,from+step-1); if(r.error) return r; out=out.concat(r.data||[]); if(!r.data||r.data.length<step) return {data:out,error:null} } }
 async function presLoad(){
   if(!CLUB||PRES.loading) return;
   PRES.loading=true; PRES.queue=lsGet(presQK())||[];
@@ -2565,7 +2567,7 @@ async function presLoad(){
     const res=await withTimeout(Promise.all([
       sbGroupes(),
       sb.from('groupe_licencies').select('groupe_id,licencie_id').eq('club_id',CLUB.id),
-      sb.from('presences_seances').select('groupe_id,licencie_id,date,statut').eq('club_id',CLUB.id).gte('date',since)]),10000);
+      sbAll(()=>sb.from('presences_seances').select('groupe_id,licencie_id,date,statut').eq('club_id',CLUB.id).gte('date',since).order('date').order('groupe_id').order('licencie_id'))]),20000);
     res.forEach(chk);
     PRES.groupes=res[0].data; PRES.membres=res[1].data; PRES.map={};
     // entraînements et vacances scolaires : facultatif (script migration-creneaux.sql)
@@ -3133,8 +3135,8 @@ async function covLoad(){
           sb.from('cv_config').select('groupes,rdv_lieu,seuil_sans,seuil_jours,lieux,depart_gyms,exclus,exclus_lieux').eq('club_id',CLUB.id),
           sb.from('cv_conducteurs').select('id,nom,type,places,licencie_id,enfants,telephone,depart_lieu,actif,auto').eq('club_id',CLUB.id).order('nom'),
           sb.from('cv_sorties').select('id,date,lieu,heure_debut,heure_fin,titre,rdv_lieu,rdv_heure,note').eq('club_id',CLUB.id).order('date'),
-          sb.from('cv_reponses').select('sortie_id,licencie_id,statut,aller_cond,retour_cond').eq('club_id',CLUB.id),
-          sb.from('cv_dispos').select('sortie_id,conducteur_id,aller,retour,places,rdv_lieu,rdv_heure,retenu').eq('club_id',CLUB.id)]),10000);
+          sbAll(()=>sb.from('cv_reponses').select('sortie_id,licencie_id,statut,aller_cond,retour_cond').eq('club_id',CLUB.id).order('sortie_id').order('licencie_id')),
+          sbAll(()=>sb.from('cv_dispos').select('sortie_id,conducteur_id,aller,retour,places,rdv_lieu,rdv_heure,retenu').eq('club_id',CLUB.id).order('sortie_id').order('conducteur_id'))]),20000);
         rs.forEach(chk);
         COV.cfg=rs[0].data[0]||null; COV.cond=rs[1].data; COV.sorties=rs[2].data; COV.rep=rs[3].data; COV.dispo=rs[4].data;
       } }
@@ -3935,8 +3937,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.4.3', APP_DATE='2026-12-01';
+const APP_VER='2.4.4', APP_DATE='2026-12-05';
 const APP_LOG=[
+  ['2.4.4','2026-12-05',['Présences : correction — au-delà de 1000 pointages, les plus récents n’étaient pas relus sur les autres appareils (lecture par pages)','Covoiturage : même protection pour les réponses et disponibilités']],
   ['2.4.3','2026-12-01',['UFOLEP – Équipes : les gymnastes sont regroupées sous le nom de leur équipe (comme en FFG), avec ajout et retrait directement dans chaque équipe']],
   ['2.4.2','2026-12-01',['UFOLEP : le programme (GAF, GAM ou mixte) se choisit pour chaque équipe ; les mouvements n’affichent que les agrès de ce programme (les deux seulement en mixte)']],
   ['2.4.1','2026-12-01',['Résultats UFOLEP : les agrès masculins (arçons, anneaux, barres parallèles, barre fixe) pour les gyms en programme GAM ou mixte, avec totaux, statistiques et notes de départ recopiées']],
