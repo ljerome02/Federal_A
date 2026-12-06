@@ -1526,3 +1526,8 @@ alter table public.ufolep_mouvements add constraint ufolep_mouvements_agres_chec
 alter table public.ufolep_equipes add column if not exists programme text not null default 'GAF';
 alter table public.ufolep_equipes drop constraint if exists ufolep_equipes_programme_check;
 alter table public.ufolep_equipes add constraint ufolep_equipes_programme_check check (programme in ('GAF','GAM','MIXTE'));
+
+-- Compétitions sur plusieurs jours : date de fin.
+alter table public.competitions add column if not exists date_fin date;
+alter table public.competitions drop constraint if exists competitions_date_fin_check;
+alter table public.competitions add constraint competitions_date_fin_check check (date_fin is null or date_comp is null or date_fin >= date_comp);

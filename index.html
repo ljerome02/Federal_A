@@ -3789,8 +3789,8 @@ document.addEventListener('click',ev=>{
 function compCalHtml(){
   if(!CR.loaded) return ''; const td=isoToday(), L=CR.comps.filter(c=>c.date_comp).sort((a,b)=>a.date_comp.localeCompare(b.date_comp)||a.federation.localeCompare(b.federation));
   const sans=CR.comps.filter(c=>!c.date_comp); if(!L.length&&!sans.length) return '';
-  const nx=L.find(c=>addDays(c.date_comp,c.date_incertaine?1:0)>=td);
-  const row=c=>{ const past=addDays(c.date_comp,c.date_incertaine?1:0)<td;
+  const nx=L.find(c=>crEnd(c)>=td);
+  const row=c=>{ const past=crEnd(c)<td;
     return `<tr class="${past?'cpast':''} ${c===nx?'cnext':''}" data-comp-go="${c.id}"><td><b>${esc(crDateC(c))}</b>${c===nx?' <span class="lb ok">prochaine</span>':''}</td><td><span class="lb ${c.federation==='UFOLEP'?'no':'ok'}">${c.federation}</span></td><td>${esc(c.niveau||'')}</td><td>${esc(c.nom)}${c.lieu?`<div class="hint">${esc(c.lieu)}</div>`:''}</td><td>${c.federation==='FFG'?CR_FORM[crForm(c)]:'Par équipe'}</td></tr>` };
   return `<div class="card" style="margin-top:14px"><h3>🏆 Compétitions de la saison (${CR.comps.length})</h3>
     <div class="ltwrap"><table class="ltb ccal"><thead><tr><th>Date</th><th>Fédération</th><th>Niveau</th><th>Compétition</th><th>Formule</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>
@@ -3962,8 +3962,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.5.2', APP_DATE='2026-12-05';
+const APP_VER='2.5.3', APP_DATE='2026-12-06';
 const APP_LOG=[
+  ['2.5.3','2026-12-06',['Compétitions sur plusieurs jours : date de fin (« Jusqu’au »), affichée « 27-28-29 mars » et présente chaque jour dans le planning','Calendrier 2027 mis à jour : compétitions GAM, régional et Finale jeunes UFOLEP A1-A2, Fédéral B ; équipes UFOLEP A1 et A2 créées']],
   ['2.5.2','2026-12-05',['Licences : « 📄 Feuille PDF » par équipe — feuille A4 avec les licences l’une sous l’autre, à imprimer ou enregistrer en PDF ; « Feuilles PDF (toutes) » fait une page par équipe']],
   ['2.5.1','2026-12-05',['Compétition › Licences : les licences jointes sont regroupées par équipe (ou par catégorie pour une compétition choisie), affichables en plein écran pour le contrôle, imprimables et disponibles sans réseau une fois chargées','Bouton « 🪪 Licences » sur chaque compétition']],
   ['2.5','2026-12-05',['Adhérents : « Importer les e-licences FFG » — le PDF des licences est découpé, chaque licence avec photo est jointe à la fiche de la gym (retrouvée par son numéro de licence ou son nom)']],
@@ -5867,9 +5868,14 @@ const crGymComps=(fed,gid)=>crComps(fed).filter(c=>CR.res.some(r=>r.competition_
 const crRk=n=>n===1?'1<sup>re</sup>':n+'<sup>e</sup>';
 const crDate=d=>d?new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'date ?';
 /* date d'une compétition : « 13 ou 14 févr. » quand le jour n'est pas encore connu */
-const crDateC=c=>{ if(!c||!c.date_comp) return 'date ?'; if(!c.date_incertaine) return crDate(c.date_comp); const n=addDays(c.date_comp,1);
+/* fin d'une compétition : date de fin si sur plusieurs jours, sinon le lendemain si le jour est à confirmer */
+const crEnd=c=>c.date_fin&&c.date_comp&&c.date_fin>c.date_comp?c.date_fin:(c.date_incertaine&&c.date_comp?addDays(c.date_comp,1):c.date_comp);
+const crDateC=c=>{ if(!c||!c.date_comp) return 'date ?';
+  if(c.date_fin&&c.date_fin>c.date_comp){ const ds=[]; for(let d=c.date_comp;d<=c.date_fin&&ds.length<8;d=addDays(d,1)) ds.push(d);
+    return c.date_fin.slice(0,7)===c.date_comp.slice(0,7)?`${ds.slice(0,-1).map(d=>+d.slice(8,10)).join('-')}-${crDate(c.date_fin)}`:`${crDate(c.date_comp)} → ${crDate(c.date_fin)}` }
+  if(!c.date_incertaine) return crDate(c.date_comp); const n=addDays(c.date_comp,1);
   return n.slice(5,7)===c.date_comp.slice(5,7)?`${+c.date_comp.slice(8,10)} ou ${crDate(n)}`:`${crDate(c.date_comp)} ou ${crDate(n)}` };
-const crOnDay=(c,d)=>c.date_comp===d||(c.date_incertaine&&c.date_comp&&addDays(c.date_comp,1)===d);
+const crOnDay=(c,d)=>!!c.date_comp&&d>=c.date_comp&&d<=crEnd(c);
 const crShort=c=>`${c.federation} · ${c.niveau||''} · ${c.nom}`;
 function crEnsure(){
   if(!CLUB) return false;
@@ -6045,7 +6051,7 @@ function crCompHtml(fed,cid){
   const asel=ind&&INDIV_CATS.includes(CR.agesel)?CR.agesel:'', gymShown=asel?gymList.filter(g=>indivCat(ageOf(g))===asel):gymList;
   const ageList=ind?INDIV_CATS.map(l=>[l,S.gyms.filter(g=>!already.has(g.id)&&g.compet!=='aucune'&&indivCat(ageOf(g))===l).length]):[];
   return `<div class="card"><div class="crbar"><button class="btn sm" data-cr-back="1">← Toutes les compétitions</button><div style="flex:1"></div><button class="btn sm" data-licv-comp="${cid}" data-licv-fed="${fed}" title="Licences des gyms engagées, à montrer au contrôle">🪪 Licences</button> ${ed?'<button class="btn sm" data-cr-del="1">Supprimer la compétition</button>':''}</div>
-    <div class="lgrid" style="margin-top:10px"><label>Nom<input data-cr-c="nom" value="${esc(c.nom)}" ${dis}></label><label>Date<input type="date" data-cr-c="date_comp" value="${c.date_comp||''}" ${dis}><span class="cbx" style="margin-top:4px"><input type="checkbox" data-cr-inc="1" ${c.date_incertaine?'checked':''} ${dis}> ou le lendemain (jour à confirmer)</span></label>
+    <div class="lgrid" style="margin-top:10px"><label>Nom<input data-cr-c="nom" value="${esc(c.nom)}" ${dis}></label><label>Date<input type="date" data-cr-c="date_comp" value="${c.date_comp||''}" ${dis}><span class="cbx" style="margin-top:4px"><input type="checkbox" data-cr-inc="1" ${c.date_incertaine?'checked':''} ${dis}> ou le lendemain (jour à confirmer)</span></label><label>Jusqu’au <span class="hint">(si sur plusieurs jours)</span><input type="date" data-cr-c="date_fin" value="${c.date_fin||''}" min="${c.date_comp||''}" ${dis}></label>
       <label>Lieu<input data-cr-c="lieu" value="${esc(c.lieu||'')}" ${dis}></label>${fed==='FFG'?`<label>Formule<select data-cr-form="1" ${dis}>${Object.entries(CR_FORM).map(([k,l])=>`<option value="${k}" ${form===k?'selected':''}>${l}</option>`).join('')}</select></label>`:''}<label>Niveau<select data-cr-c="niveau" ${dis}>${(c.niveau&&!crNivs(fed).includes(c.niveau)?[c.niveau,...crNivs(fed)]:crNivs(fed)).map(n=>`<option ${c.niveau===n?'selected':''}>${n}</option>`).join('')}</select></label></div></div>
     ${crDocsHtml(cid,ed)}
     ${crPassHtml(c,rs,ed)}
