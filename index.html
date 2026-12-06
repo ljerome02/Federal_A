@@ -228,6 +228,8 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .eqname{font-weight:700;min-width:200px;flex:1 1 200px}
 .eqm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 .eqchip{display:inline-flex;align-items:center;gap:4px}
+.wcp.wev{background:#e9edf2;color:#4a5866;border-color:#c9d1da}
+.ccal tr.cev td{color:#5b6875;background:#f6f8fa}
 .licgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .lict{border:1px solid var(--line,#e3e7ea);border-radius:10px;padding:8px;background:#fff}
 .lict .lnm{font-weight:600;margin-bottom:6px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
@@ -3765,7 +3767,7 @@ function presWeekHtml0(){
       return `<button type="button" class="wblk ${rgt?'wr':''} ${x.off?'woff':''} ${x.c.type==='ponctuel'?'wpon':''}" data-wk="${x.g.id}|${d}|${x.c.id}" style="${rgt?`--rgt:${(100-(e-t0)/span*100).toFixed(3)}%;`:''}left:${pc(x.a)};width:calc(${((e-x.a)/span*100).toFixed(3)}% - 3px);top:calc(${x.lane} * var(--lane) + 4px);background:${bg};color:${fg};border-left-color:${bd}"
         title="${esc(`${crLib(x.c)?crLib(x.c)+' · ':''}${x.g.nom} · ${crHours(x.c)}${lieu?' · '+lieu:''}${co.length?' · '+co.map(gymName).join(', '):''} · ${n} adhérent(s)`)}">
         <span class="wl1">${x.off?'🚫 ':x.c.type==='ponctuel'?'★ ':''}${crLib(x.c)?`<b>${esc(crLib(x.c))}</b> · ${esc(x.g.nom)}`:`<b>${esc(x.g.nom)}</b>`} · ${esc(crHours(x.c))}${lieu?` · ${chg?'<b class="wchg" title="Lieu modifié pour cette séance">📍 '+esc(lieu)+'</b>':'📍 '+esc(lieu)}`:''}</span>${x.off?'<span class="wl2">Séance annulée</span>':co.length?`<span class="wl2">👤 ${esc(co.map(c=>c.prenom||c.nom).join(', '))}</span>`:''}</button>` };
-    return `<div class="wrow ${d===td?'today':''} ${v?'vac':''}"><div class="wday"><b><span class="dl">${PRES_JOURS[isoDow(d)]}</span><span class="ds">${PRES_JOURS[isoDow(d)].slice(0,3)}.</span></b><span>${esc(d.slice(8,10)+'/'+d.slice(5,7))}</span>${v?`<span class="lb warn">${esc(v.nom)}</span>`:''}${(()=>{ const cp=CR.comps.filter(c=>crOnDay(c,d)); return cp.length?`<span class="wcp" title="${esc(cp.map(c=>crShort(c)+(c.date_incertaine?' (samedi ou dimanche)':'')).join('\n'))}">🏆 ${cp.map(c=>c.federation).join(' + ')}${cp.some(c=>c.date_incertaine)?' ?':''}</span>`:'' })()}</div>
+    return `<div class="wrow ${d===td?'today':''} ${v?'vac':''}"><div class="wday"><b><span class="dl">${PRES_JOURS[isoDow(d)]}</span><span class="ds">${PRES_JOURS[isoDow(d)].slice(0,3)}.</span></b><span>${esc(d.slice(8,10)+'/'+d.slice(5,7))}</span>${v?`<span class="lb warn">${esc(v.nom)}</span>`:''}${(CR.evts||[]).filter(e=>evOnDay(e,d)).map(e=>`<span class="wcp wev" title="${esc(e.nom+(e.lieu?' · '+e.lieu:''))}">🎓 ${esc(e.nom)}</span>`).join('')}${(()=>{ const cp=CR.comps.filter(c=>crOnDay(c,d)); return cp.length?`<span class="wcp" title="${esc(cp.map(c=>crShort(c)+(c.date_incertaine?' (samedi ou dimanche)':'')).join('\n'))}">🏆 ${cp.map(c=>c.federation).join(' + ')}${cp.some(c=>c.date_incertaine)?' ?':''}</span>`:'' })()}</div>
       <div class="wtrack" style="--n:${nl}">${hours.map(h=>`<i class="wline" style="left:${pc(h)}"></i>`).join('')}${tl.map(blk).join('')}
         ${!list.length?`<span class="wnone">${v?'Vacances : pas d’entraînement':'—'}</span>`:''}${none.length?`<span class="wnoh">${none.map(x=>esc(x.g.nom)).join(', ')} (horaire non précisé)</span>`:''}</div></div>` };
   const lbl=iso=>new Date(iso+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
@@ -3788,12 +3790,12 @@ document.addEventListener('click',ev=>{
 /* calendrier des compétitions de la saison, sous le planning de la semaine */
 function compCalHtml(){
   if(!CR.loaded) return ''; const td=isoToday(), L=CR.comps.filter(c=>c.date_comp).sort((a,b)=>a.date_comp.localeCompare(b.date_comp)||a.federation.localeCompare(b.federation));
-  const sans=CR.comps.filter(c=>!c.date_comp); if(!L.length&&!sans.length) return '';
+  const sans=CR.comps.filter(c=>!c.date_comp), EV=(CR.evts||[]).slice(); if(!L.length&&!sans.length&&!EV.length) return '';
   const nx=L.find(c=>crEnd(c)>=td);
   const row=c=>{ const past=crEnd(c)<td;
     return `<tr class="${past?'cpast':''} ${c===nx?'cnext':''}" data-comp-go="${c.id}"><td><b>${esc(crDateC(c))}</b>${c===nx?' <span class="lb ok">prochaine</span>':''}</td><td><span class="lb ${c.federation==='UFOLEP'?'no':'ok'}">${c.federation}</span></td><td>${esc(c.niveau||'')}</td><td>${esc(c.nom)}${c.lieu?`<div class="hint">${esc(c.lieu)}</div>`:''}</td><td>${c.federation==='FFG'?CR_FORM[crForm(c)]:'Par équipe'}</td></tr>` };
   return `<div class="card" style="margin-top:14px"><h3>🏆 Compétitions de la saison (${CR.comps.length})</h3>
-    <div class="ltwrap"><table class="ltb ccal"><thead><tr><th>Date</th><th>Fédération</th><th>Niveau</th><th>Compétition</th><th>Formule</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>
+    <div class="ltwrap"><table class="ltb ccal"><thead><tr><th>Date</th><th>Fédération</th><th>Niveau</th><th>Compétition</th><th>Formule</th></tr></thead><tbody>${[...L.map(c=>[c.date_comp,row(c)]),...EV.map(e=>[e.debut,`<tr class="cev ${(e.fin||e.debut)<td?'cpast':''}"><td><b>${esc(evDate(e))}</b></td><td><span class="lb">${e.type==='formation'?'Formation':'Club'}</span></td><td></td><td>🎓 ${esc(e.nom)}${e.lieu?`<div class="hint">📍 ${esc(e.lieu)}</div>`:''}</td><td></td></tr>`])].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join('')}</tbody></table></div>
     ${sans.length?`<div class="hint" style="margin-top:6px">Sans date : ${sans.map(c=>esc(crShort(c))).join(' · ')}</div>`:''}
     <div class="hint" style="margin-top:6px">« 13 ou 14 févr. » : le jour (samedi ou dimanche) n’est pas encore connu ; corrige-le dans Résultats quand le comité le communique. Clique sur une compétition pour l’ouvrir.</div></div>`;
 }
@@ -3962,8 +3964,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.5.3', APP_DATE='2026-12-06';
+const APP_VER='2.5.4', APP_DATE='2026-12-06';
 const APP_LOG=[
+  ['2.5.4','2026-12-06',['Formations de cadres : affichées dans le planning de la semaine (🎓) et dans le calendrier de la saison, en gris']],
   ['2.5.3','2026-12-06',['Compétitions sur plusieurs jours : date de fin (« Jusqu’au »), affichée « 27-28-29 mars » et présente chaque jour dans le planning','Calendrier 2027 mis à jour : compétitions GAM, régional et Finale jeunes UFOLEP A1-A2, Fédéral B ; équipes UFOLEP A1 et A2 créées']],
   ['2.5.2','2026-12-05',['Licences : « 📄 Feuille PDF » par équipe — feuille A4 avec les licences l’une sous l’autre, à imprimer ou enregistrer en PDF ; « Feuilles PDF (toutes) » fait une page par équipe']],
   ['2.5.1','2026-12-05',['Compétition › Licences : les licences jointes sont regroupées par équipe (ou par catégorie pour une compétition choisie), affichables en plein écran pour le contrôle, imprimables et disponibles sans réseau une fois chargées','Bouton « 🪪 Licences » sur chaque compétition']],
@@ -5845,7 +5848,7 @@ const CR_NIV=['Départemental','Interdépartemental','Régional','Demi-finale','
 const crNivs=fed=>CR_NIV.filter(n=>fed==='UFOLEP'?n!=='Interdépartemental':n!=='Demi-finale');
 /* FFG : note = D + E − pénalités ; UFOLEP : note = note de départ − fautes − pénalités */
 const CR_LBL={FFG:['D','E','Pén.'],UFOLEP:['Départ','Fautes','Pén.']};
-let CR={club:null,loaded:false,loading:false,ok:null,err:'',comps:[],res:[],eqs:[],docs:[],docsErr:'',tab:{FFG:'comp',UFOLEP:'comp'},sel:{FFG:null,UFOLEP:null},gsel:{FFG:null,UFOLEP:null}};
+let CR={club:null,loaded:false,loading:false,ok:null,err:'',comps:[],res:[],eqs:[],evts:[],docs:[],docsErr:'',tab:{FFG:'comp',UFOLEP:'comp'},sel:{FFG:null,UFOLEP:null},gsel:{FFG:null,UFOLEP:null}};
 const crFed=()=>UI.view==='cresu'?'UFOLEP':'FFG';
 const crEdit=()=>(ROLE==='admin'||ROLE==='entraineur')&&CR.ok&&!OFFLINE;
 const crNum=v=>{ if(v==null||v==='') return null; const n=parseFloat(String(v).replace(',','.')); return Number.isFinite(n)?n:null };
@@ -5895,8 +5898,14 @@ async function crLoad(){
   try{ const d=await withTimeout(sb.from('competition_documents').select('id,competition_id,nom,mime,taille,created_at').eq('club_id',CLUB.id).order('created_at'),15000);
     if(d.error){ CR.docsErr=d.error.message; CR.docs=(lsGet('fa-cdocs-'+CLUB.id)||[]) } else { CR.docsErr=''; CR.docs=d.data; lsSet('fa-cdocs-'+CLUB.id,d.data) } }
   catch(e){ CR.docs=lsGet('fa-cdocs-'+CLUB.id)||[] }
+  try{ const e=await withTimeout(sb.from('evenements_club').select('id,nom,type,debut,fin,lieu').eq('club_id',CLUB.id).eq('saison',SAISON).order('debut'),15000);
+    if(e.error) CR.evts=lsGet('fa-evts-'+CLUB.id)||[]; else { CR.evts=e.data; lsSet('fa-evts-'+CLUB.id,e.data) } }
+  catch(e){ CR.evts=lsGet('fa-evts-'+CLUB.id)||[] }
   CR.loaded=true; CR.loading=false;
 }
+/* événements du club hors compétition (formations de cadres…) */
+const evOnDay=(e,d)=>d>=e.debut&&d<=(e.fin||e.debut);
+const evDate=e=>crDateC({date_comp:e.debut,date_fin:e.fin});
 /* catégorie et équipe d'une gymnaste au moment de l'engager dans une compétition */
 function crCatOf(fed,gid,form){
   if(fed==='FFG'&&form==='indiv'){ const g=S.gyms.find(x=>x.id===gid), a=g?ageOf(g):null;
