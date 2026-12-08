@@ -507,6 +507,7 @@ header.top h1 span{color:var(--ink)}
 header.top h1 .brand-t{color:var(--ink);font-weight:800}
 /* menu latéral */
 #snav{grid-column:1;grid-row:2;background:#fff;border-right:1px solid var(--line);overflow-y:auto;padding:14px 12px 28px;display:flex;flex-direction:column;gap:2px}
+#snav>*{flex-shrink:0}   /* menu plus haut que l’écran : il défile au lieu d’écraser ses éléments (sélecteur FFG / UFOLEP) */
 .nvclub{display:flex;align-items:center;gap:11px;padding:4px 8px 14px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .nvlogo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,var(--accent),#5b8def);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none;letter-spacing:.02em}
 .nvname{font-weight:700;line-height:1.2;overflow-wrap:anywhere}.nvrole{font-size:12px;color:var(--muted)}
@@ -775,6 +776,7 @@ details.crdates{display:block}details.crdates .dckbox{display:flex;flex-wrap:wra
 .ufai b{white-space:nowrap}.ufai .ufs{color:var(--muted);font-size:12px}
 .ufcat input[type=search]{min-width:0}.ufcat select{width:auto}
 .ufels{display:flex;flex-direction:column;gap:6px}
+.uflk{display:flex;justify-content:center;margin:-3px 0}.uflk button,.uflk span{font-size:12px;border:1px dashed var(--line);background:#fff;border-radius:999px;padding:1px 10px;cursor:pointer;color:var(--muted)}.uflk.on button,.uflk.on span{border:1px solid #2f6fd6;background:#e8f0ff;color:#1f4fa0;font-weight:600}
 .ufel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .ufel.bad{border-color:#e5a0a0;background:#fff4f4}.ufel .ufn{flex:1 1 240px;min-width:0;font-size:13px}.ufel .pmv{margin-left:auto}
 .ufp{display:inline-block;min-width:34px;text-align:center;font-size:11px;font-weight:700;padding:2px 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
@@ -3964,8 +3966,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.5.4', APP_DATE='2026-12-06';
+const APP_VER='2.6', APP_DATE='2026-12-08';
 const APP_LOG=[
+  ['2.6','2026-12-08',['Menu : le sélecteur FFG / UFOLEP n’est plus écrasé sur les écrans peu hauts','UFOLEP : « + lier » entre deux éléments enchaînés (comme en FFG) ; l’élément + (ex. rondade 148 → 148+) est pris en compte automatiquement','Tronc commun et valorisations vérifiés automatiquement : LA, 2 LA distinctes, LAE (palier, appui manuel, salto, 3 éléments), LG/LM, PG ou FORCE, FORCE ou saut écart, salti liés, acros de sens différents avec envol…']],
   ['2.5.4','2026-12-06',['Formations de cadres : affichées dans le planning de la semaine (🎓) et dans le calendrier de la saison, en gris']],
   ['2.5.3','2026-12-06',['Compétitions sur plusieurs jours : date de fin (« Jusqu’au »), affichée « 27-28-29 mars » et présente chaque jour dans le planning','Calendrier 2027 mis à jour : compétitions GAM, régional et Finale jeunes UFOLEP A1-A2, Fédéral B ; équipes UFOLEP A1 et A2 créées']],
   ['2.5.2','2026-12-05',['Licences : « 📄 Feuille PDF » par équipe — feuille A4 avec les licences l’une sous l’autre, à imprimer ou enregistrer en PDF ; « Feuilles PDF (toutes) » fait une page par équipe']],
@@ -5496,24 +5499,82 @@ async function ufLoad(){
   UF.loaded=true; UF.loading=false;
 }
 
+/* ---------- liaisons (éléments enchaînés) et vérifications automatiques qui en dépendent ----------
+   d.lk[i] = l'élément i est enchaîné directement avec l'élément i+1 (comme « + lier » en FFG). */
+const ufEnv=e=>!/sans envol/i.test(e[6])&&/avec envol|salto|rondade|flic|saut de mains|tempo|twist|arabian|menichelli|lune|papillon/i.test(e[6]);
+const ufIsAc=e=>UF_AC.includes(e[2])||e[2]==='mou', ufIsGy=e=>e[2]==='piv'||UF_SA.includes(e[2]), ufIsSa=e=>UF_SA.includes(e[2]);
+const ufSalto=e=>/salto|twist|menichelli|arabian/i.test(e[6]);
+const ufAppui=e=>/rondade|flic|saut de mains|renversement|roue|souplesse|tic-tac|lune|valdez/i.test(e[6]);
+const ufForce=e=>/force/i.test(e[6]);
+const UF_PLUS=Object.fromEntries(UF_ELS.filter(e=>/\+$/.test(e[3])).map(e=>[e[1]+'|'+e[2]+'|'+e[3].slice(0,-1),e]));
+/* élément + : au sol, acro enchaîné directement avec un acro avec envol ; en poutre, avec un acro ou un élément gymnique (paliers autorisés) */
+function ufPlus(ag,raw,lk,i,isAut){
+  const e=raw[i]; if(!e||!['sol','poutre'].includes(ag)||!UF_AC.includes(e[2])) return null;
+  const p=UF_PLUS[ag+'|'+e[2]+'|'+e[3]]; if(!p) return null;
+  const ok=n=>n&&isAut(n)&&(ag==='sol'?ufIsAc(n)&&ufEnv(n):ufIsAc(n)||ufIsGy(n));
+  return (i>0&&lk[i-1]&&ok(raw[i-1]))||(i<raw.length-1&&lk[i]&&ok(raw[i+1]))?p:null;
+}
+/* vérification automatique d'une exigence écrite (LA, LAE, LG/LM, PG, salti liés…) ; null = à cocher */
+function ufTxtAuto(t,C,isV){
+  const T=t.toLowerCase(), mou=/^poutre mousse/.test(T), L=C.list.filter(x=>mou?x.e[2]==='mou':x.e[2]!=='mou');
+  const ok=e=>isV?C.isVal(e):C.isAut(e), pn=e=>ufPn(e[4])??-1, P=(re)=>{ const m=T.match(re); return m?+m[1]:null };
+  const runs=pred=>{ const out=[]; let cur=[]; L.forEach((x,k)=>{ const prev=L[k-1]; if(pred(x.e)&&C.isAut(x.e)&&cur.length&&prev&&prev.i===x.i-1&&C.lk[prev.i]&&pred(prev.e)) cur.push(x.e); else { if(cur.length>1) out.push(cur); cur=pred(x.e)&&C.isAut(x.e)?[x.e]:[] } }); if(cur.length>1) out.push(cur); return out };
+  const pairs=()=>L.filter((x,k)=>L[k+1]&&L[k+1].i===x.i+1&&C.lk[x.i]).map((x,k)=>[x.e,L[L.indexOf(x)+1].e]);
+  const any=f=>L.some(x=>ok(x.e)&&f(x.e));
+  if(/pg ou 1 force/.test(T)) return pairs().some(([a,b])=>ufIsSa(a)&&ufIsSa(b)&&a[0]!==b[0]&&C.isAut(a)&&C.isAut(b))||L.some(x=>C.isAut(x.e)&&ufForce(x.e));
+  if(/force ou 1 saut écart p\d/.test(T)){ const n=P(/p(\d)/); return any(e=>pn(e)>=n&&(ufForce(e)||ufIsSa(e)&&/écart|enjamb/i.test(e[6]))) }
+  let m;
+  if((m=T.match(/^(\d) la distinctes/))) return runs(ufIsAc).length>=+m[1];
+  if(/^(poutre mousse : )?1 la( sur poutre)?$/.test(T)) return runs(ufIsAc).length>=1;
+  if(/1 la dont 1 élément avec envol/.test(T)) return runs(ufIsAc).some(r=>r.some(ufEnv));
+  if(/1 la de 2 éléments (avec envol )?dont 1 salto/.test(T)) return runs(/avec envol/.test(T)?e=>ufIsAc(e)&&ufEnv(e):ufIsAc).some(r=>r.some(ufSalto));
+  if(/^1 lae/.test(T)){ let R=runs(e=>ufIsAc(e)&&ufEnv(e));
+    if(/de 3 éléments/.test(T)) R=R.filter(r=>(/différents/.test(T)?new Set(r.map(e=>e[3].replace(/\+$/,''))).size:r.length)>=3);
+    const n=P(/dont 1 (?:élément )?p(\d)/);
+    if(n!=null) return R.some(r=>r.some(e=>ok(e)&&pn(e)>=n));
+    if(/salto avec appui manuel/.test(T)) return R.some(r=>r.some(ufSalto)&&r.some(ufAppui));
+    if(/acro avec appui manuel/.test(T)) return R.some(r=>r.some(e=>ufAppui(e)&&ok(e)));
+    if(/salto appel 2 pieds/.test(T)) return R.some(r=>r.some(e=>ufSalto(e)&&ok(e)));
+    return R.length>0 }
+  if(/1 lg ou lm/.test(T)){ const c=T.match(/dont (\d) p(\d)/);
+    return pairs().some(([a,b])=>{ if(!ok(a)||!ok(b)||!(ufIsGy(a)||ufIsGy(b))||!(ufIsGy(a)||ufIsAc(a))||!(ufIsGy(b)||ufIsAc(b))) return false; if(ufIsGy(a)&&ufIsGy(b)&&a[3]===b[3]) return false;
+      return !c||[a,b].filter(e=>pn(e)>=+c[2]).length>=+c[1] }) }
+  if((m=T.match(/élément acro avec envol p(\d)/))) return any(e=>ufIsAc(e)&&ufEnv(e)&&pn(e)>=+m[1]);
+  if(/1 acro avec envol sur la poutre/.test(T)) return any(e=>ufIsAc(e)&&ufEnv(e));
+  if(/2 acros de sens différents avec envol/.test(T)){ const A=L.filter(x=>ok(x.e)&&ufIsAc(x.e)&&ufEnv(x.e)).map(x=>x.e); return A.some(e=>e[5]==='avant'||e[5]==='lateral')&&A.some(e=>e[5]==='arriere') }
+  if((m=T.match(/2 salti liés directement dont 1 p(\d)/))) return pairs().some(([a,b])=>ufSalto(a)&&ufSalto(b)&&C.isAut(a)&&C.isAut(b)&&[a,b].some(e=>ok(e)&&pn(e)>=+m[1]));
+  if(/2 salti (appel 2 pieds )?liés/.test(T)){ const n=P(/p(\d)/); return runs(()=>true).some(r=>r.filter(ufSalto).length>=2&&(n==null||r.some(e=>ufSalto(e)&&ok(e)&&pn(e)>=n))) }
+  if(/^1 rondade flip/.test(T)) return pairs().some(([a,b])=>/rondade/i.test(a[6])&&/flic/i.test(b[6]));
+  if(/1 saut de mains ou 1 salto avant/.test(T)) return any(e=>/saut de mains/i.test(e[6])||ufSalto(e)&&e[5]==='avant');
+  if(/1 salto position tendue/.test(T)) return any(e=>ufSalto(e)&&/tendu/i.test(e[6]));
+  if(/1 salto avec rotation longitudinale 360/.test(T)) return any(e=>ufSalto(e)&&/1 tour|360|vrille/i.test(e[6]));
+  if(/^1 saut avec écart antéro/.test(T)) return any(e=>ufIsSa(e)&&/enjamb|antéro/i.test(e[6]));
+  if(/^1 saut (écart )?avec 1 rotation à 180/.test(T)) return any(e=>ufIsSa(e)&&/tour|180|360/i.test(e[6])&&(!/écart/.test(T)||/écart|enjamb/i.test(e[6])));
+  return null;
+}
 /* ---------- évaluation d'un enchaînement ---------- */
 function ufEval(ag,evo,d,prog,gid){
   const R=ufRule(ag,evo,prog||'GAF',gid), aut=R.aut.split(' '), val=R.val.split(' '), noar=R.noar||[];
   d=d||{};
-  const els=(ag==='saut'?(d.sauts||[]):(d.els||[])).map(id=>UF_BY[id]).filter(Boolean);
+  const raw=(ag==='saut'?(d.sauts||[]):(d.els||[])).map(id=>UF_BY[id]), lk=ag==='saut'?[]:(d.lk||[]).slice(0,raw.length);
+  const isAut0=e=>!noar.includes(e[2])&&(e[4]==='N'||aut.includes(ag==='saut'?e[4]:ufPk(e[4])));
+  const plus={}; raw.forEach((e,i)=>{ const p=ufPlus(ag,raw,lk,i,isAut0); if(p) plus[i]=p });
+  const list=raw.map((e,i)=>e&&{i,e:plus[i]||e}).filter(Boolean), els=list.map(x=>x.e);
   const main=els.filter(e=>e[2]!=='mou');
+  /* un élément répété ne compte qu'une fois (148 et 148+ = même élément), sauf les acros avec envol au sol */
+  const nCount=()=>new Set(main.map((e,i)=>ag==='sol'&&ufIsAc(e)&&ufEnv(e)?'#'+i:e[2]+'|'+e[3].replace(/\+$/,''))).size;
   const key=e=>ag==='saut'?e[4]:ufPk(e[4]);   /* au saut, les pré-requis PR1 à PR4 ont chacun leur palier */
   const isAut=e=>!noar.includes(e[2])&&(e[4]==='N'||aut.includes(key(e)));
   const isVal=e=>!noar.includes(e[2])&&e[4]!=='N'&&val.includes(key(e));
   const match=(s,e)=>(!s.ar||s.ar.includes(e[2]))&&(e[2]!=='mou'||(s.ar&&s.ar.includes('mou')))&&(s.min==null||(ufPn(e[4])!=null&&ufPn(e[4])>=s.min))
     &&(!s.sec||e[5]===s.sec)&&(!s.nosec||e[5]!==s.nosec)&&(!s.pal||/^PR/.test(e[4]))&&(!s.re||new RegExp(s.re,'i').test(e[6]))&&(!s.val||isVal(e))&&isAut(e);
   const auto=s=>{ if(!s) return null;
-    if(s.nb){ const n=new Set(main.map(e=>e[0])).size; return n>=s.nb[0]&&(s.nb[1]==null||n<=s.nb[1]) }
+    if(s.nb){ const n=nCount(); return n>=s.nb[0]&&(s.nb[1]==null||n<=s.nb[1]) }
     if(s.arches) return new Set(main.filter(e=>e[4]!=='N'&&isAut(e)).map(e=>e[2])).size>=s.arches;
     if(s.sens){ const ac=main.filter(e=>UF_AC.includes(e[2])&&isAut(e)&&(!s.val||isVal(e))); return ac.some(e=>e[5]==='avant')&&ac.some(e=>e[5]==='arriere') }
     if(s.saut2) return els.length===2&&els[0][0]!==els[1][0]&&els.every(e=>e[4]!=='N'&&isAut(e))&&els.some(isVal);
     return els.filter(e=>match(s,e)).length>=(s.n||1) };
-  const ok=d.ok||{}, row=(k,t,spec,star)=>{ const a=auto(spec), f=ok[k]; return {k,t,star:!!star,auto:a,man:a===null,forced:f!==undefined&&a!==null,ok:f!==undefined?!!f:!!a} };
+  const C={list,lk,isAut,isVal}, ok=d.ok||{}, row=(k,t,spec,star)=>{ const a=spec?auto(spec):(ag==='saut'?null:ufTxtAuto(t,C,k[0]==='v')), f=ok[k]; return {k,t,star:!!star,auto:a,man:a===null,forced:f!==undefined&&a!==null,ok:f!==undefined?!!f:!!a} };
   const tc=R.tc.map(([t,s],i)=>row('tc'+i,t,s));
   const v=R.v.map(([t,st,s],i)=>Object.assign(row('v'+i,t,s,st),{pts:st?UF_BAREME.vs:UF_BAREME.v}));
   const got=v.filter(x=>x.ok).sort((a,b)=>b.pts-a.pts), kept=R.ch?got.slice(0,R.ch):got;
@@ -5522,9 +5583,9 @@ function ufEval(ag,evo,d,prog,gid){
   const bad=main.filter(e=>!isAut(e));
   let base=0, best=null;
   if(ag==='saut'){ const vals=els.filter(isAut).map(e=>({e,v:UF_SAUT_VAL[e[4]]??null})).filter(x=>x.v!=null); best=vals.sort((a,b)=>b.v-a.v)[0]||null; base=best?best.v:0 }
-  const nDist=new Set(main.map(e=>e[0])).size, nMax=R.tc.reduce((a,[,sp])=>sp&&sp.nb?sp.nb[1]:a,0), nMin=R.tc.reduce((a,[,sp])=>sp&&sp.nb?sp.nb[0]:a,0);
-  tc.forEach(x=>{ if(R.tc[+x.k.slice(2)][1]&&R.tc[+x.k.slice(2)][1].nb) x.t+=` (${nDist} compté${nDist>1?'s':''}${nDist!==main.length?', répétitions comptées une fois':''})` });
-  return {nDist,nMin,nMax,R,evo,els,main,tc,v,ch:R.ch,ptsTc,ptsV,base,best,bad,isAut,isVal,total:base+ptsTc+ptsV,tcOk:tc.every(x=>x.ok),empty:!els.length};
+  const nDist=nCount(), nMax=R.tc.reduce((a,[,sp])=>sp&&sp.nb?sp.nb[1]:a,0), nMin=R.tc.reduce((a,[,sp])=>sp&&sp.nb?sp.nb[0]:a,0);
+  tc.forEach(x=>{ if(R.tc[+x.k.slice(2)][1]&&R.tc[+x.k.slice(2)][1].nb) x.t+=` (${nDist} compté${nDist>1?'s':''}${nDist!==main.length?', répétitions comptées une fois'+(ag==='sol'?' sauf acros avec envol':''):''})` });
+  return {nDist,nMin,nMax,R,evo,els,list,lk,plus,raw,main,tc,v,ch:R.ch,ptsTc,ptsV,base,best,bad,isAut,isVal,total:base+ptsTc+ptsV,tcOk:tc.every(x=>x.ok),empty:!els.length};
 }
 const ufTotal=gid=>ufAgs(gid).reduce((a,[ag])=>{ const d=ufMv(gid,ag); return a+(d&&((d.els||[]).length||(d.sauts||[]).length)?ufEv(gid,ag,d).total:0) },0);
 const ufN=n=>(Math.round(n*100)/100).toLocaleString('fr-FR');
@@ -5600,10 +5661,12 @@ function renderUTeams(){
     ${sans.length?`<div class="ltwrap"><table class="ltb"><thead><tr><th>Gymnaste</th><th>Équipe</th><th>Évolution</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Toutes les gymnastes engagées sont dans une équipe.</div>'}${add}</div>`;
 }
 
+function ufLkBtn(i,ev,ro){ const on=!!ev.lk[i]; if(ro&&!on) return '';
+  return `<div class="uflk ${on?'on':''}">${ro?'<span>🔗 enchaînés</span>':`<button type="button" data-uf-lk="${i}" title="Éléments enchaînés directement (liaison) ou non">${on?'🔗 enchaînés':'+ lier'}</button>`}</div>` }
 function ufElRow(e,i,n,ev,ro){
-  const bad=!ev.isAut(e), vv=ev.isVal(e);
+  const bad=!ev.isAut(e), vv=ev.isVal(e), pl=ev.plus&&ev.plus[i];
   const tag=e[4]==='N'?'<span class="lb no">nomade</span>':bad?'<span class="lb bad" title="Palier non autorisé pour cette évolution">non autorisé</span>':vv?'<span class="lb ok" title="Palier valorisable">valorisable</span>':'';
-  return `<div class="ufel ${bad?'bad':''}"><span class="ufp">${ufPl(e[4])}</span><span class="ufn"><b>${esc(e[3])}</b> ${esc(e[6])}<span class="hint"> · ${esc(UF_ARCH[e[1]][e[2]]||'')}${e[5]?' ('+UF_SEC[e[5]]+')':''}</span></span>${tag}
+  return `<div class="ufel ${bad?'bad':''}"><span class="ufp">${ufPl(e[4])}</span><span class="ufn"><b>${esc(e[3])}</b>${pl?` <span class="lb ok" title="Élément + : ${e[1]==='sol'?'acro enchaîné directement avec un acro avec envol':'acro enchaîné directement avec un acro ou un élément gymnique'}">+ lié</span>`:''} ${esc(e[6])}<span class="hint"> · ${esc(UF_ARCH[e[1]][e[2]]||'')}${e[5]?' ('+UF_SEC[e[5]]+')':''}</span></span>${tag}
     ${ro?'':`<span class="pmv"><button type="button" class="btn sm" data-uf-mv="-1" data-i="${i}" ${i?'':'disabled'} aria-label="Monter">↑</button><button type="button" class="btn sm" data-uf-mv="1" data-i="${i}" ${i<n-1?'':'disabled'} aria-label="Descendre">↓</button><button type="button" class="btn sm" data-uf-del="${i}" aria-label="Retirer">✕</button></span>`}</div>`;
 }
 function ufCheckRow(x,ro,isV){
@@ -5743,7 +5806,7 @@ function ufGymHtml(gid){
     comp=`<div class="card"><h3>Sauts</h3>${[0,1].map(i=>{ const x=UF_BY[ss[i]]; return `<div class="ufsaut"><label>Saut ${i+1}<select data-uf-saut="${i}" ${ro?'disabled':''}>${opts(ss[i])}</select></label>${x?`<span class="lb ${ev.isAut(x)?'ok':'bad'}">${ev.isAut(x)?'valeur '+(UF_SAUT_VAL[x[4]]??'à préciser'):'non autorisé'}</span>`:''}</div>` }).join('')}
       <div class="hint">On note chaque saut, puis la valorisation s’ajoute à la meilleure des deux notes.${ev.best?` Meilleur saut : <b>${ufN(ev.base)}</b>.`:''}</div></div>`;
   } else {
-    comp=`<div class="card"><h3>Enchaînement (${ev.main.length} élément${ev.main.length>1?'s':''})</h3>${ev.els.length?`<div class="ufels">${ev.els.map((x,i)=>ufElRow(x,i,ev.els.length,ev,ro)).join('')}</div>`:'<div class="empty">Ajoute les éléments dans l’ordre de l’enchaînement.</div>'}
+    comp=`<div class="card"><h3>Enchaînement (${ev.main.length} élément${ev.main.length>1?'s':''})</h3>${ev.els.length?`<div class="ufels">${ev.list.map((x,k)=>ufElRow(x.e,x.i,ev.raw.length,ev,ro)+(k<ev.list.length-1?ufLkBtn(x.i,ev,ro):'')).join('')}</div>`:'<div class="empty">Ajoute les éléments dans l’ordre de l’enchaînement.</div>'}
       ${ev.nMax&&ev.nDist>ev.nMax?`<div class="warn" style="margin-top:8px">${ev.nDist} éléments : pas plus de ${ev.nMax} en ${evo}. Retire ${ev.nDist-ev.nMax===1?'un élément':(ev.nDist-ev.nMax)+' éléments'} pour valider le tronc commun.</div>`:''}
       ${ev.bad.length?`<div class="warn" style="margin-top:8px">${ev.bad.length} élément(s) hors des paliers autorisés en ${evo}.</div>`:''}</div>`;
   }
@@ -5752,7 +5815,7 @@ function ufGymHtml(gid){
     ${ev.tc.length?`<h4>Tronc commun ${ev.tcOk?'<span class="lb ok">complet</span>':'<span class="lb warn">incomplet</span>'} <span class="ufpts">${ufN(ev.ptsTc)} pt</span></h4>${ev.tc.map(x=>ufCheckRow(x,ro,false)).join('')}`:''}
     ${ag==='saut'?`<h4>Valeur du saut <span class="ufpts">${ufN(ev.base)} pt</span></h4>`:''}
     <h4>Valorisations${ev.ch?` (${ev.ch} meilleures retenues)`:''} <span class="ufpts">${ufN(ev.ptsV)} pt</span></h4>${ev.v.map(x=>ufCheckRow(x,ro,true)).join('')||'<div class="hint">Aucune valorisation pour cette évolution.</div>'}
-    <div class="hint" style="margin-top:8px">« automatique » : vérifié d’après les éléments de l’enchaînement (tu peux corriger en cochant ou décochant). « à cocher » : liaisons, positions, aides… à valider par l’entraîneur.</div></div>`;
+    <div class="hint" style="margin-top:8px">« automatique » : vérifié d’après les éléments de l’enchaînement et les liaisons (« + lier » entre deux éléments enchaînés directement) ; tu peux corriger en cochant ou décochant. « à cocher » : positions, aides, tenues… à valider par l’entraîneur. Rappel : un élément ne peut remplir qu’une seule valorisation.</div></div>`;
   return `<div class="gymhead" style="margin-bottom:6px"><div><h2 class="name" style="font-size:20px">${esc(gymName(g))}</h2><div class="meta">${t?esc(t.nom)+' · ':'sans équipe · '}total ${ufN(ufTotal(gid))}</div></div>${tabs}<div style="flex:1"></div>${ufSideMenu()&&!UF.menu?'<button type="button" class="btn sm" data-uf-menu="1">👥 Changer de gymnaste</button>':''}</div>`
     +`<div class="lfoot" style="margin:0 0 12px;flex-wrap:wrap">${evoSel}</div><div class="ufgrid"><div class="ufa">${comp}</div><div class="ufb">${checks}</div><div class="ufc">${cat}</div></div>`;
 }
@@ -5779,7 +5842,7 @@ document.addEventListener('submit',async ev=>{
     UF.eq.push(r.data[0]); UF.eq.sort((x,y)=>norm(x.nom).localeCompare(norm(y.nom))); toast('Équipe créée'); renderMain() }catch(e){ toast('Erreur : '+e.message) }
 });
 document.addEventListener('click',async ev=>{
-  const t=ev.target.closest&&ev.target.closest('[data-uf-menu],[data-uf-pick],[data-uf-arc],[data-uf-cv],[data-uf-setsaut],[data-uf-reload],[data-uf-tdel],[data-uf-trm],[data-uf-add],[data-uf-addall],[data-uf-gdel],[data-uf-open],[data-uf-sel],[data-uf-ag],[data-uf-addel],[data-uf-mv],[data-uf-del]'); if(!t) return;
+  const t=ev.target.closest&&ev.target.closest('[data-uf-menu],[data-uf-pick],[data-uf-arc],[data-uf-cv],[data-uf-setsaut],[data-uf-reload],[data-uf-tdel],[data-uf-trm],[data-uf-add],[data-uf-addall],[data-uf-gdel],[data-uf-open],[data-uf-sel],[data-uf-ag],[data-uf-addel],[data-uf-mv],[data-uf-del],[data-uf-lk]'); if(!t) return;
   const d=t.dataset;
   if(d.ufReload){ UF.loaded=false; UF.loading=false; renderMain(); return }
   if(d.ufOpen){ ev.preventDefault(); UI.view='umvt'; UF.sel=d.ufOpen; render(); window.scrollTo(0,0); return }
@@ -5800,11 +5863,12 @@ document.addEventListener('click',async ev=>{
   if(d.ufGdel){ const g=S.gyms.find(x=>x.id===d.ufGdel); if(!confirm(`Retirer ${gymName(g)} de la compétition UFOLEP ? Ses mouvements UFOLEP sont gardés.`)) return;
     try{ chk(await sb.from('ufolep_engagements').delete().eq('licencie_id',d.ufGdel).eq('saison',SAISON)); UF.eng=UF.eng.filter(x=>x.licencie_id!==d.ufGdel); renderMain() }catch(e){ toast('Erreur : '+e.message) } return }
   const gid=UF.sel, ag=UF.ag; if(!gid) return;
-  if(d.ufAddel){ ufSetMv(gid,ag,m=>{ m.els=(m.els||[]).concat([d.ufAddel]) }); const e2=ufEv(gid,ag);
+  if(d.ufLk!==undefined){ ufSetMv(gid,ag,m=>{ const i=+d.ufLk; m.lk=(m.lk||[]).slice(0,(m.els||[]).length); while(m.lk.length<m.els.length) m.lk.push(false); m.lk[i]=!m.lk[i] }); keep(); return }
+  if(d.ufAddel){ ufSetMv(gid,ag,m=>{ m.els=(m.els||[]).concat([d.ufAddel]); if(m.lk){ m.lk=m.lk.slice(0,m.els.length-1); m.lk.push(false) } }); const e2=ufEv(gid,ag);
     toast(e2.nMax&&e2.nDist>e2.nMax?`Ajouté : ${UF_BY[d.ufAddel][3]} — attention, ${e2.nDist} éléments (maximum ${e2.nMax})`:'Ajouté : '+UF_BY[d.ufAddel][3]); keep(); return }
   if(d.ufSetsaut!==undefined&&UF.pick){ ufSetMv(gid,ag,m=>{ const s=(m.sauts||[]).slice(); s[+d.ufSetsaut]=UF.pick; m.sauts=[s[0]||null,s[1]||null] }); keep(); return }
-  if(d.ufDel!==undefined){ ufSetMv(gid,ag,m=>{ m.els.splice(+d.ufDel,1) }); renderMain(); return }
-  if(d.ufMv){ const i=+d.i, j=i+(+d.ufMv); ufSetMv(gid,ag,m=>{ if(j>=0&&j<m.els.length) [m.els[i],m.els[j]]=[m.els[j],m.els[i]] }); renderMain(); return }
+  if(d.ufDel!==undefined){ ufSetMv(gid,ag,m=>{ const i=+d.ufDel; if(m.lk){ if(i>0&&!m.lk[i]) m.lk[i-1]=false; m.lk.splice(i,1) } m.els.splice(i,1) }); renderMain(); return }
+  if(d.ufMv){ const i=+d.i, j=i+(+d.ufMv); ufSetMv(gid,ag,m=>{ if(j>=0&&j<m.els.length){ [m.els[i],m.els[j]]=[m.els[j],m.els[i]]; if(m.lk) [i-1,i,j-1,j].forEach(k=>{ if(k>=0) m.lk[k]=false }) } }); renderMain(); return }
 });
 document.addEventListener('change',async ev=>{
   const t=ev.target, d=t.dataset; if(!t.closest||!t.closest('#main')) return;
