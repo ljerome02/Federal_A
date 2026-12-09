@@ -3966,8 +3966,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.6', APP_DATE='2026-12-08';
+const APP_VER='2.6.1', APP_DATE='2026-12-09';
 const APP_LOG=[
+  ['2.6.1','2026-12-09',['Licences : page « 🧑‍🏫 Entraîneurs » (licences des adhérents ayant la fonction Entraîneur), avec plein écran et feuille PDF','Import des e-licences : les licences des entraîneurs et autres adhérents sont aussi reconnues']],
   ['2.6','2026-12-08',['Menu : le sélecteur FFG / UFOLEP n’est plus écrasé sur les écrans peu hauts','UFOLEP : « + lier » entre deux éléments enchaînés (comme en FFG) ; l’élément + (ex. rondade 148 → 148+) est pris en compte automatiquement','Tronc commun et valorisations vérifiés automatiquement : LA, 2 LA distinctes, LAE (palier, appui manuel, salto, 3 éléments), LG/LM, PG ou FORCE, FORCE ou saut écart, salti liés, acros de sens différents avec envol…']],
   ['2.5.4','2026-12-06',['Formations de cadres : affichées dans le planning de la semaine (🎓) et dans le calendrier de la saison, en gris']],
   ['2.5.3','2026-12-06',['Compétitions sur plusieurs jours : date de fin (« Jusqu’au »), affichée « 27-28-29 mars » et présente chaque jour dans le planning','Calendrier 2027 mis à jour : compétitions GAM, régional et Finale jeunes UFOLEP A1-A2, Fédéral B ; équipes UFOLEP A1 et A2 créées']],
@@ -4610,7 +4611,10 @@ async function filUpload(gid,t,file,quiet){
 let LICV={src:'',u:{},err:{},box:null,list:[]};
 const LICV_CACHE='fa-licences', licvLsK=()=>'fa-licv-'+(CLUB&&CLUB.id);
 const licvFiles=(gid,fed)=>{ const re=fed==='UFOLEP'?/^Licence_UFOLEP/i:/^Licence_FFG/i; return (FIL.ok===true?FIL.rows:(lsGet(licvLsK())||[])).filter(f=>f.licencie_id===gid&&re.test(f.nom||'')).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))) };
+const licvPers=id=>S.gyms.find(g=>g.id===id)||LIC.info[id]||null;
 function licvGroups(fed){
+  if(LICV.src==='__ent'){ const L=Object.values(LIC.info||{}).filter(x=>(x.fonctions||[]).includes('entraineur')).sort((a,b)=>norm(a.nom||'').localeCompare(norm(b.nom||''))||norm(a.prenom).localeCompare(norm(b.prenom)));
+    return L.length?[{t:'Entraîneurs',s:'',gs:L}]:[] }
   const src=LICV.src&&CR.comps.find(c=>c.id===LICV.src&&c.federation===fed), G=[];
   const gy=id=>S.gyms.find(g=>g.id===id);
   if(src){ const rs=crResOf(src.id).map(r=>({r,g:gy(r.licencie_id)})).filter(x=>x.g);
@@ -4633,21 +4637,21 @@ function renderLicv(){
   if(FIL.club!==(CLUB&&CLUB.id)||FIL.ok===null) filEnsure().then(()=>{ if(FIL.ok===true) lsSet(licvLsK(),FIL.rows.filter(f=>/^Licence_/i.test(f.nom||''))); if(UI.view==='licv') renderMain() });
   crEnsure();
   const fed=navFed(), comps=CR.comps.filter(c=>c.federation===fed).sort((a,b)=>String(a.date_comp).localeCompare(String(b.date_comp)));
-  if(LICV.src&&!comps.some(c=>c.id===LICV.src)) LICV.src='';
+  if(LICV.src&&LICV.src!=='__ent'&&!comps.some(c=>c.id===LICV.src)) LICV.src='';
   const G=licvGroups(fed); LICV.list=[];
   const num=gid=>((LIC.lic||[]).find(l=>l.licencie_id===gid&&l.federation===fed)||{}).numero;
   LICV.groups=G;
-  const body=G.map((x,gi)=>`<div class="card" style="margin-bottom:14px"><h3 style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span>${esc(x.t)} ${x.s?`<span class="hint">${esc(x.s)}</span>`:''} <span class="hint">· ${x.gs.length} gym.</span></span><button class="btn sm" data-licv-sheet="${gi}" style="margin-left:auto" title="Feuille A4 avec les licences de l’équipe l’une sous l’autre, à imprimer ou enregistrer en PDF">📄 Feuille PDF</button></h3><div class="licgrid">${x.gs.map(g=>{
+  const body=G.map((x,gi)=>`<div class="card" style="margin-bottom:14px"><h3 style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span>${esc(x.t)} ${x.s?`<span class="hint">${esc(x.s)}</span>`:''} <span class="hint">· ${x.gs.length} ${LICV.src==='__ent'?'pers.':'gym.'}</span></span><button class="btn sm" data-licv-sheet="${gi}" style="margin-left:auto" title="Feuille A4 avec les licences de l’équipe l’une sous l’autre, à imprimer ou enregistrer en PDF">📄 Feuille PDF</button></h3><div class="licgrid">${x.gs.map(g=>{
       const f=licvFiles(g.id,fed)[0], n=num(g.id); if(f) LICV.list.push({f,g,grp:x.t});
       const img=f?(LICV.u[f.id]?`<img src="${LICV.u[f.id]}" alt="Licence de ${esc(gymName(g))}" data-licv-open="${f.id}">`:`<div class="lnone" data-licv-img="${f.id}">${LICV.err[f.id]?'Image indisponible hors connexion':'Chargement…'}</div>`)
         :`<div class="lnone">Pas de licence jointe${n?`<br><b>N° ${esc(n)}</b>`:''}</div>`;
       return `<div class="lict"><div class="lnm"><span>${esc(g.nom||'')} ${esc(g.prenom||'')}</span>${n?`<span class="hint">${esc(n)}</span>`:''}</div>${img}</div>` }).join('')}</div></div>`).join('');
   const nImg=LICV.list.length, nG=G.reduce((a,x)=>a+x.gs.length,0);
-  return compTabs()+`<div class="gymhead"><div><h2 class="name">Licences ${fed}</h2><div class="meta">${nImg} licence(s) jointe(s) sur ${nG} gym(s) · touche une licence pour l’afficher en grand</div></div></div>
-    <div class="card licbar" style="margin-bottom:14px"><div class="lfoot" style="flex-wrap:wrap;gap:8px"><label>Afficher <select data-licv-src="1"><option value="">Par équipe (toutes)</option>${comps.map(c=>`<option value="${c.id}" ${LICV.src===c.id?'selected':''}>${esc(crDateC(c))} · ${esc(c.nom)}${c.lieu?' · '+esc(c.lieu):''}</option>`).join('')}</select></label>
+  return compTabs()+`<div class="gymhead"><div><h2 class="name">Licences ${fed}</h2><div class="meta">${nImg} licence(s) jointe(s) sur ${nG} ${LICV.src==='__ent'?'entraîneur(s)':'gym(s)'} · touche une licence pour l’afficher en grand</div></div></div>
+    <div class="card licbar" style="margin-bottom:14px"><div class="lfoot" style="flex-wrap:wrap;gap:8px"><label>Afficher <select data-licv-src="1"><option value="">Par équipe (toutes)</option><option value="__ent" ${LICV.src==='__ent'?'selected':''}>🧑‍🏫 Entraîneurs</option>${comps.map(c=>`<option value="${c.id}" ${LICV.src===c.id?'selected':''}>${esc(crDateC(c))} · ${esc(c.nom)}${c.lieu?' · '+esc(c.lieu):''}</option>`).join('')}</select></label>
       ${nImg?'<button class="btn sm primary" data-licv-show="0">▶ Présenter en plein écran</button><button class="btn sm" data-licv-sheet="*" title="Une feuille A4 par équipe, licences l’une sous l’autre">📄 Feuilles PDF (toutes)</button><button class="btn sm" data-licv-print="1">🖨 Imprimer la page</button>':''}</div>
       <div class="hint" style="margin-top:6px">Les licences s’ajoutent depuis Adhérents › « Importer les e-licences FFG », ou à la main dans « Autres documents » d’une fiche (fichier nommé « Licence_FFG… »). Une fois affichées ici avec du réseau, elles restent disponibles sur cet appareil sans connexion.</div></div>
-    ${!LIC.loaded||FIL.loading?'<div class="hint">Chargement…</div>':body||'<div class="card empty">Aucune gym à afficher : crée des équipes ou choisis une compétition.</div>'}`;
+    ${!LIC.loaded||FIL.loading?'<div class="hint">Chargement…</div>':body||(LICV.src==='__ent'?'<div class="card empty">Aucun entraîneur : coche « Entraîneur » dans les fonctions de la fiche (Adhérents).</div>':'<div class="card empty">Aucune gym à afficher : crée des équipes ou choisis une compétition.</div>')}`;
 }
 async function licvImg(f){
   if(LICV.u[f.id]) return LICV.u[f.id]; let blob=null;
@@ -4710,8 +4714,8 @@ let PDFJS=null, ELIC={rows:null,busy:false,msg:'',open:false,saison:null};
 async function pdfjsLoad(){ if(PDFJS) return PDFJS; const m=await import(PDFJS_BASE+'pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc=PDFJS_BASE+'pdf.worker.min.mjs'; return PDFJS=m }
 const elicNum=v=>String(v||'').replace(/\s/g,'');
 function elicMatch(nomComplet,nais,num){
-  const l=(LIC.lic||[]).find(x=>x.federation==='FFG'&&elicNum(x.numero)===num); if(l&&S.gyms.some(g=>g.id===l.licencie_id)) return {gid:l.licencie_id,how:'num'};
-  const k=norm(nomComplet).replace(/[^a-z]+/g,' ').trim(), cands=S.gyms.filter(g=>{ const a=norm(`${g.nom||''} ${g.prenom||''}`).replace(/[^a-z]+/g,' ').trim(), b=norm(`${g.prenom||''} ${g.nom||''}`).replace(/[^a-z]+/g,' ').trim(); return a===k||b===k });
+  const l=(LIC.lic||[]).find(x=>x.federation==='FFG'&&elicNum(x.numero)===num); if(l&&licvPers(l.licencie_id)) return {gid:l.licencie_id,how:'num'};
+  const k=norm(nomComplet).replace(/[^a-z]+/g,' ').trim(), cands=Object.values(LIC.info||{}).filter(g=>{ const a=norm(`${g.nom||''} ${g.prenom||''}`).replace(/[^a-z]+/g,' ').trim(), b=norm(`${g.prenom||''} ${g.nom||''}`).replace(/[^a-z]+/g,' ').trim(); return a===k||b===k });
   const byDate=cands.filter(g=>!nais||!((LIC.info||{})[g.id]||{}).date_naissance||(LIC.info[g.id].date_naissance===nais));
   return byDate.length===1?{gid:byDate[0].id,how:'nom'}:{gid:null,how:cands.length>1?'plusieurs':'aucune'} }
 const elicDeja=gid=>FIL.rows.some(f=>f.licencie_id===gid&&f.type==='autre'&&/^Licence_FFG/i.test(f.nom||''));
@@ -4766,8 +4770,8 @@ function elicCard(){
   if(!licEdit()) return '';
   const R=ELIC.rows, nck=R?R.filter(r=>r.ck).length:0;
   const tab=R&&R.length?`${ELIC.saison&&ELIC.saison!==SAISON?`<div class="warn" style="margin:8px 0">⚠ Ces licences sont de la saison ${esc(ELIC.saison)}, l’appli est sur ${SAISON}.</div>`:''}
-    <div class="ltwrap"><table class="ltb"><thead><tr><th></th><th>Licence</th><th>N°</th><th>Photo</th><th>Gym dans l’appli</th><th></th></tr></thead><tbody>${R.map((r,i)=>{
-      const g=r.gid&&S.gyms.find(x=>x.id===r.gid);
+    <div class="ltwrap"><table class="ltb"><thead><tr><th></th><th>Licence</th><th>N°</th><th>Photo</th><th>Adhérent dans l’appli</th><th></th></tr></thead><tbody>${R.map((r,i)=>{
+      const g=r.gid&&licvPers(r.gid);
       const st=r.etat==='ok'?'<span class="lb ok">✓ jointe</span>':r.etat&&r.etat!=='…'?`<span class="lb warn">${esc(r.etat)}</span>`:r.etat==='…'?'<span class="hint">Envoi…</span>'
         :!r.photo?'<span class="hint">sans photo : écartée</span>':!r.gid?`<span class="lb warn">${r.how==='plusieurs'?'plusieurs gyms possibles':'gym introuvable'}</span>`:r.deja?'<span class="hint">déjà jointe</span>':r.how==='nom'?'<span class="hint">trouvée par le nom · le n° sera ajouté</span>':'';
       return `<tr><td><input type="checkbox" data-elic-ck="${i}" ${r.ck?'checked':''} ${!r.photo||!r.gid||r.etat==='ok'||ELIC.busy?'disabled':''} aria-label="Joindre"></td>
