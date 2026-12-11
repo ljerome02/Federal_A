@@ -215,7 +215,7 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 @page{size:A4 landscape;margin:8mm}
 @media print{
   html,body{height:auto;background:#fff}
-  body.p1 .app,body.p1 .toast{display:none!important}
+  body.p1 .app,body.p1 .toast,body.p1 #gate{display:none!important}
   body.p1 #printArea{display:block}
   .paper{border:0;box-shadow:none;border-radius:0;padding:0;margin:0;max-width:none;break-after:page}
   .paper:last-child{break-after:auto}
@@ -252,7 +252,9 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .licsheet .shi img{width:100%;display:block;border:1px solid #d5d9e0}
 .licsheet .shi .shn{font-size:11px;color:#555;margin-bottom:2px}
 .licsheet .shm{border:1px dashed #b9c0c8;padding:10px;font-size:13px;color:#555;text-align:center}
-@media print{@page{size:A4;margin:10mm} body.licprint>*:not(#licSheet){display:none!important} body.licprint #licSheet{position:static;background:#fff;padding:0;overflow:visible}
+@page licA4{size:A4 portrait;margin:10mm}
+.licsheet .page{page:licA4}
+@media print{body.licprint>*:not(#licSheet){display:none!important} body.licprint #licSheet{position:static;background:#fff;padding:0;overflow:visible}
  body.licprint .shbar{display:none!important} body.licprint .page{box-shadow:none;margin:0;padding:0;min-height:0;max-width:none;page-break-after:always} body.licprint .page:last-child{page-break-after:auto}}
 .eqchip button{border:0;background:none;cursor:pointer;color:var(--muted);padding:0 2px}
 .linkbtn{border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left}.linkbtn:hover{text-decoration:underline}
@@ -313,6 +315,14 @@ select.todo{border-color:#e0a030;background:#fff7e6}
 .lkc.on{width:18px;margin:26px -2px 0;background:var(--head);border-radius:2px;position:relative;z-index:1}
 /* ===== v6.2 : résumé individuel, 4 agrès sous chaque gymnaste ===== */
 .gb{border:1px solid var(--line);border-radius:10px;margin:12px 0;background:#fff;overflow:hidden}
+.indph{display:flex;justify-content:space-between;font-size:12px;color:#555;border-bottom:2px solid #1f2a6b;padding-bottom:4px;margin-bottom:8px}
+#printArea .indp h3{margin:6px 0 4px}
+#printArea .gb{break-inside:avoid;page-break-inside:avoid;margin:8px 0}
+#printArea .gbh{cursor:default;list-style:none}#printArea .gbh::-webkit-details-marker{display:none}
+#printArea .gbh .btn{display:none}
+#printArea .tl{width:88px}
+@media print{#printArea .indp{break-after:page}#printArea .indp:last-child{break-after:auto}}
+
 .gbh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:var(--accent-soft);cursor:pointer}
 .gbh .rk{background:var(--head);color:#fff;border-radius:999px;min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
 .gbh .gn{font-weight:700;font-size:15px}
@@ -1929,7 +1939,7 @@ function sumTeams(){
 function sumIndiv(){
   const all=!!UI.sumAll, order=[...INDIV_CATS,'Moins de 10 ans','Date de naissance manquante'];
   const list=S.gyms.filter(g=>indOk(g)&&(all||mvDone(g)>0));
-  const ctl=`<div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><label class="chk"><input type="checkbox" id="sumAll" ${all?'checked':''}> Afficher aussi les gymnastes individuelles sans mouvement</label><span style="flex:1"></span><button class="btn sm" data-indall="1">▼ Tout développer</button><button class="btn sm" data-indall="0">▲ Tout réduire</button></div>`;
+  const ctl=`<div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><label class="chk"><input type="checkbox" id="sumAll" ${all?'checked':''}> Afficher aussi les gymnastes individuelles sans mouvement</label><span style="flex:1"></span><button class="btn sm" data-indall="1">▼ Tout développer</button><button class="btn sm" data-indall="0">▲ Tout réduire</button><button class="btn sm primary" data-indprint="*" title="Imprimer ou enregistrer en PDF les mouvements de toutes les gymnastes affichées, catégorie par catégorie">🖨 Imprimer / PDF</button></div>`;
   const groups=order.map(c=>({c,gs:list.filter(g=>indivCat(ageOf(g))===c).sort((a,b)=>totalGym(b.id)-totalGym(a.id)||byName(a,b))})).filter(x=>x.gs.length);
   if(!groups.length) return `<div class="card">${ctl}<div class="empty">Aucune gymnaste inscrite en individuel${all?'':' avec un mouvement'}.</div>${indNote()}</div>`;
   return `<div class="card" style="margin-bottom:12px">${ctl}<div class="hint">Notes individuelles : programme Fédéral A national, avec bonifications. Catégories individuelles de la région pour 2026-2027. À côté de chaque note, le petit chiffre = <b>difficulté + bonifications</b>. Clique sur la flèche pour voir le détail des mouvements.</div>${indNote()}</div>`
@@ -1953,9 +1963,24 @@ function indivBlock(g,rank){
     if(C.empty) return `<span class="hn none"><i>${a.l}</i><b>—</b></span>`;
     return `<span class="hn"><i>${a.l}</i><b>${f2(C.nd)}</b>${a.k==='saut'?'':`<small>${f2(C.diff)} + ${f2(C.bonus)}</small>`}</span>` }).join('');
   const open=(UI.indOpen||{})[g.id];
-  return `<details class="gb" data-gid="${g.id}" ${open?'open':''}><summary class="gbh">${rank?`<span class="rk">${rank}</span>`:''}<span class="gn">${esc(gymName(g))}</span><span class="hint">${g.naissance?esc(g.naissance.slice(0,4)):''}${t?' · '+esc(t.name):''}</span><span class="hns">${chips}</span><span class="gt">Total <b>${f2(totalGym(g.id))}</b></span><button class="btn sm" data-gym="${g.id}" title="Ouvrir la fiche">Fiche</button></summary>${lines}</details>`;
+  return `<details class="gb" data-gid="${g.id}" ${open?'open':''}><summary class="gbh">${rank?`<span class="rk">${rank}</span>`:''}<span class="gn">${esc(gymName(g))}</span><span class="hint">${g.naissance?esc(g.naissance.slice(0,4)):''}${t?' · '+esc(t.name):''}</span><span class="hns">${chips}</span><span class="gt">Total <b>${f2(totalGym(g.id))}</b></span><button class="btn sm" data-gym="${g.id}" title="Ouvrir la fiche">Fiche</button><button class="btn sm ghost" data-indprint="${g.id}" title="Imprimer ou enregistrer en PDF les mouvements de cette gymnaste">🖨</button></summary>${lines}</details>`;
 }
 
+/* impression des mouvements individuels, au même format que l'écran (catégorie, puis une gymnaste par bloc ouvert) */
+function indPrint(which){
+  const all=!!UI.sumAll, order=[...INDIV_CATS,'Moins de 10 ans','Date de naissance manquante'];
+  const list=S.gyms.filter(g=>indOk(g)&&(all||mvDone(g)>0)&&(which==='*'||g.id===which));
+  const groups=order.map(c=>({c,gs:list.filter(g=>indivCat(ageOf(g))===c).sort((a,b)=>totalGym(b.id)-totalGym(a.id)||byName(a,b))})).filter(x=>x.gs.length);
+  if(!groups.length){ toast('Aucune gymnaste à imprimer'); return }
+  const rankOf=(x,g)=>/Moins|manquante/.test(x.c)?0:x.gs.indexOf(g)+1;
+  const full=which==='*'?groups:groups.map(x=>{ const L=S.gyms.filter(g=>indOk(g)&&(all||mvDone(g)>0)&&indivCat(ageOf(g))===x.c).sort((a,b)=>totalGym(b.id)-totalGym(a.id)||byName(a,b)); return {...x,rk:g=>/Moins|manquante/.test(x.c)?0:L.indexOf(g)+1} });
+  const html=full.map(x=>`<div class="paper indp"><div class="indph"><div><b>${esc(CLUB&&CLUB.nom||'La Chaunoise')}</b> · Mouvements individuels Fédéral A · ${esc(SAISON)}</div><div>${new Date().toLocaleDateString('fr-FR')}</div></div>
+      <h3>${esc(x.c)} <span class="hint">${x.gs.length} gymnaste(s)</span></h3>
+      ${x.gs.map(g=>indivBlock(g,x.rk?x.rk(g):rankOf(x,g)).replace('<details class="gb"','<details open class="gb"')).join('')}</div>`).join('');
+  const g1=which!=='*'&&S.gyms.find(g=>g.id===which);
+  printPapers(html,g1?`Mouvements ${gymName(g1)}`:'Mouvements individuels');
+}
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-indprint]'); if(!b) return; ev.preventDefault(); ev.stopPropagation(); indPrint(b.dataset.indprint) },true);
 /* ---------- événements des nouveaux onglets ---------- */
 document.addEventListener('click',ev=>{
   const t=ev.target.closest('[data-nav],[data-sum],[data-eqdel],[data-eqrm]'); if(!t) return; const d=t.dataset;
@@ -3971,8 +3996,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.6.2', APP_DATE='2026-12-11';
+const APP_VER='2.6.3', APP_DATE='2026-12-11';
 const APP_LOG=[
+  ['2.6.3','2026-12-11',['Résumé › Individuelles : « 🖨 Imprimer / PDF » imprime les mouvements des gyms individuelles au même format que l’écran (une page par catégorie), et 🖨 sur chaque gymnaste pour l’imprimer seule']],
   ['2.6.2','2026-12-11',['FFG barres et poutre : la sortie compte toujours parmi les 7 éléments de la note de départ, quelle que soit sa valeur (les 6 autres sont les meilleurs)']],
   ['2.6.1','2026-12-09',['Licences : page « 🧑‍🏫 Entraîneurs » (licences des adhérents ayant la fonction Entraîneur), avec plein écran et feuille PDF','Import des e-licences : les licences des entraîneurs et autres adhérents sont aussi reconnues']],
   ['2.6','2026-12-08',['Menu : le sélecteur FFG / UFOLEP n’est plus écrasé sur les écrans peu hauts','UFOLEP : « + lier » entre deux éléments enchaînés (comme en FFG) ; l’élément + (ex. rondade 148 → 148+) est pris en compte automatiquement','Tronc commun et valorisations vérifiés automatiquement : LA, 2 LA distinctes, LAE (palier, appui manuel, salto, 3 éléments), LG/LM, PG ou FORCE, FORCE ou saut écart, salti liés, acros de sens différents avec envol…']],
