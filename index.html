@@ -1282,10 +1282,15 @@ function compute0(gid, ag){
   R.items.forEach((it,i)=>{
     if(seen.has(it.e)){ status[i]='rep' } else { seen.add(it.e); distinct.push({i, v:BY_ID[it.e].v}) }
   });
-  const ranked=[...distinct].sort((a,b)=>b.v-a.v || a.i-b.i);
-  const kept=new Set(ranked.slice(0,MAX_EL).map(x=>x.i));
+  /* barres et poutre : la sortie compte toujours parmi les 7 éléments, quelle que soit sa valeur (les 6 autres = les meilleurs) */
+  const lastE=R.items.length?BY_ID[R.items[R.items.length-1].e]:null;
+  const so=ag==='poutre'?[...distinct].reverse().find(x=>BY_ID[R.items[x.i].e].k==='sortie')
+    :ag==='barres'&&lastE&&/sortie/i.test(lastE.t)?distinct.find(x=>R.items[x.i].e===lastE.id):null;   /* barres : le dernier élément, s'il peut servir de sortie */
+  const ranked=[...distinct].filter(x=>x!==so).sort((a,b)=>b.v-a.v || a.i-b.i);
+  const top=so?[so,...ranked.slice(0,MAX_EL-1)]:ranked.slice(0,MAX_EL);
+  const kept=new Set(top.map(x=>x.i));
   distinct.forEach(x=>{ status[x.i] = kept.has(x.i)?'ok':'hors' });
-  const diff = Math.min(7, ranked.slice(0,MAX_EL).reduce((s,x)=>s+x.v,0));
+  const diff = Math.min(7, top.reduce((s,x)=>s+x.v,0));
   const auto = autoBonifs(ag, R.items);
   const bon = {}; let nb=0;
   const contrib={};
@@ -1451,7 +1456,7 @@ function welcome(){
       <li>Onglet <b>👥 Gymnastes</b> : ajoute tes gymnastes. Onglet <b>🏅 Équipes</b> : crée les équipes (Fédéral A ou A régional) et compose-les. Onglet <b>📋 Effectif</b> : retrouve toute ton équipe d'un coup d'œil.</li>
       <li>Onglet <b>✏️ Mouvements</b> : choisis une gymnaste, puis un agrès : clique sur les éléments du catalogue pour les ajouter.</li>
       <li>Réorganise l'ordre par glisser-déposer (ou ▲▼) et clique sur <b>« lier »</b> entre deux éléments pour indiquer une série.</li>
-      <li>La note de départ = valeur des 7 meilleurs éléments différents (7 pts max) + bonifications (3 × 0,5 pt).</li>
+      <li>La note de départ = valeur des 7 meilleurs éléments différents (7 pts max) + bonifications (3 × 0,5 pt). Aux barres et à la poutre, la sortie compte toujours parmi les 7, quelle que soit sa valeur (aux barres : le dernier élément du mouvement, s’il peut servir de sortie).</li>
     </ol>
     <p><b>Déjà des gymnastes sur la clé USB ?</b> Dans <b>Paramètres › Sauvegarde</b>, bouton <b>⤒ Importer</b>, puis choisis le fichier <code>federal-A-donnees.json</code> : elles sont ajoutées au club.</p>
     <p class="hint">Les données sont enregistrées en ligne et partagées avec les autres entraîneurs du club.</p>
@@ -3966,8 +3971,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.6.1', APP_DATE='2026-12-09';
+const APP_VER='2.6.2', APP_DATE='2026-12-11';
 const APP_LOG=[
+  ['2.6.2','2026-12-11',['FFG barres et poutre : la sortie compte toujours parmi les 7 éléments de la note de départ, quelle que soit sa valeur (les 6 autres sont les meilleurs)']],
   ['2.6.1','2026-12-09',['Licences : page « 🧑‍🏫 Entraîneurs » (licences des adhérents ayant la fonction Entraîneur), avec plein écran et feuille PDF','Import des e-licences : les licences des entraîneurs et autres adhérents sont aussi reconnues']],
   ['2.6','2026-12-08',['Menu : le sélecteur FFG / UFOLEP n’est plus écrasé sur les écrans peu hauts','UFOLEP : « + lier » entre deux éléments enchaînés (comme en FFG) ; l’élément + (ex. rondade 148 → 148+) est pris en compte automatiquement','Tronc commun et valorisations vérifiés automatiquement : LA, 2 LA distinctes, LAE (palier, appui manuel, salto, 3 éléments), LG/LM, PG ou FORCE, FORCE ou saut écart, salti liés, acros de sens différents avec envol…']],
   ['2.5.4','2026-12-06',['Formations de cadres : affichées dans le planning de la semaine (🎓) et dans le calendrier de la saison, en gris']],
