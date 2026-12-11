@@ -228,6 +228,9 @@ table.tb{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .eqname{font-weight:700;min-width:200px;flex:1 1 200px}
 .eqm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 .eqchip{display:inline-flex;align-items:center;gap:4px}
+#updBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2000;background:#1f2a6b;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 24px)}
+#updBar button{border:0;border-radius:999px;padding:6px 14px;font-weight:600;cursor:pointer;background:#fff;color:#1f2a6b}#updBar .ux{background:transparent;color:#cdd5ff;padding:6px 8px}
+@media print{#updBar{display:none!important}}
 .wcp.wev{background:#e9edf2;color:#4a5866;border-color:#c9d1da}
 .ccal tr.cev td{color:#5b6875;background:#f6f8fa}
 .licgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
@@ -3996,8 +3999,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.6.4', APP_DATE='2026-12-11';
+const APP_VER='2.6.5', APP_DATE='2026-12-11';
 const APP_LOG=[
+  ['2.6.5','2026-12-11',['Bandeau « Nouvelle version disponible — Recharger » dès qu’une mise à jour de l’appli est en ligne (vérifié au démarrage, toutes les 5 minutes et au retour sur l’appli)']],
   ['2.6.4','2026-12-11',['Feuille PDF des licences : seules les licences jointes sont imprimées (plus de cadres « Pas de licence jointe »)','Licences des entraîneurs : nom et prénom affichés']],
   ['2.6.3','2026-12-11',['Résumé › Individuelles : « 🖨 Imprimer / PDF » imprime les mouvements des gyms individuelles au même format que l’écran (une page par catégorie), et 🖨 sur chaque gymnaste pour l’imprimer seule']],
   ['2.6.2','2026-12-11',['FFG barres et poutre : la sortie compte toujours parmi les 7 éléments de la note de départ, quelle que soit sa valeur (les 6 autres sont les meilleurs)']],
@@ -6540,6 +6544,29 @@ document.addEventListener('click',ev=>{
 });
 
 /* mise en cache de l'application pour l'ouvrir sans réseau */
+/* ---------- nouvelle version en ligne : bandeau « recharger » ----------
+   La page publiée est relue de temps en temps (au démarrage, toutes les 5 min, au retour sur l'onglet) ;
+   si son numéro de version est plus récent que celui affiché, un bandeau propose de recharger. */
+const verNum=v=>String(v||'').split('.').map(x=>+x||0), verGt=(a,b)=>{ const A=verNum(a),B=verNum(b); for(let i=0;i<Math.max(A.length,B.length);i++){ if((A[i]||0)!==(B[i]||0)) return (A[i]||0)>(B[i]||0) } return false };
+let updSeen=null, updBusy=false;
+async function updCheck(){
+  if(updBusy||!/^https?:/.test(location.protocol)||!navigator.onLine) return; updBusy=true;
+  try{ const r=await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return;
+    const m=(await r.text()).match(/const APP_VER='([^']+)'/); if(m&&verGt(m[1],APP_VER)&&updSeen!==m[1]) updBanner(m[1]) }
+  catch(e){} finally{ updBusy=false }
+}
+function updBanner(v){
+  let b=document.getElementById('updBar'); if(!b){ b=document.createElement('div'); b.id='updBar'; document.body.appendChild(b) }
+  b.innerHTML=`<span>🔄 Nouvelle version disponible (${esc(v)})</span><button type="button" data-upd-go="1">Recharger</button><button type="button" class="ux" data-upd-x="${esc(v)}" aria-label="Plus tard">✕</button>`;
+}
+document.addEventListener('click',async ev=>{ const t=ev.target.closest&&ev.target.closest('[data-upd-go],[data-upd-x]'); if(!t) return;
+  if(t.dataset.updX){ updSeen=t.dataset.updX; const b=document.getElementById('updBar'); if(b) b.remove(); return }
+  t.disabled=true; t.textContent='Chargement…';
+  try{ const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); await fetch('index.html?v='+Date.now(),{cache:'reload'}) }catch(e){}
+  location.reload() });
+setTimeout(updCheck,8000); setInterval(updCheck,5*60*1000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') updCheck() });
+window.addEventListener('online',updCheck);
 if('serviceWorker' in navigator && /^https?:/.test(location.protocol)) window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}) });
 
 render();
