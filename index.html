@@ -2237,8 +2237,8 @@ async function loadLic(){
     if(qc){ const [rc,rp]=await qc; if(!rc.error&&!rp.error){ LIC.cot=rc.data; LIC.pay=rp.data } else if(!licEdit()) ext=false }
     LIC.ext=ext;
     // rôles dans l'association : facultatif (script migration-roles.sql)
-    try{ const rr=await sb.from('licencies').select('id,fonctions,fonctions_note').eq('club_id',CLUB.id);
-      if(rr.error) LIC.fct=false; else { LIC.fct=true; rr.data.forEach(x=>{ const i=LIC.info[x.id]; if(i){ i.fonctions=x.fonctions||[]; i.fonctions_note=x.fonctions_note } }) } }catch(e){ LIC.fct=false }
+    try{ const rr=await sb.from('licencies').select('id,nom,prenom,date_naissance,fonctions,fonctions_note').eq('club_id',CLUB.id);
+      if(rr.error) LIC.fct=false; else { LIC.fct=true; rr.data.forEach(x=>{ const i=LIC.info[x.id]; if(i){ i.fonctions=x.fonctions||[]; i.fonctions_note=x.fonctions_note; if(i.nom==null) i.nom=x.nom; if(i.prenom==null) i.prenom=x.prenom; if(i.date_naissance==null) i.date_naissance=x.date_naissance } }) } }catch(e){ LIC.fct=false }
     // liens de parenté : facultatif (script migration-famille.sql)
     try{ const rf=await sb.from('liens_familiaux').select('id,licencie_id,autre_id,lien').eq('club_id',CLUB.id); LIC.fam=rf.error?null:rf.data }catch(e){ LIC.fam=null }
     // groupes d'entraînement : facultatif (script migration-presences.sql), n'empêche pas l'affichage des licences
@@ -3996,8 +3996,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.6.3', APP_DATE='2026-12-11';
+const APP_VER='2.6.4', APP_DATE='2026-12-11';
 const APP_LOG=[
+  ['2.6.4','2026-12-11',['Feuille PDF des licences : seules les licences jointes sont imprimées (plus de cadres « Pas de licence jointe »)','Licences des entraîneurs : nom et prénom affichés']],
   ['2.6.3','2026-12-11',['Résumé › Individuelles : « 🖨 Imprimer / PDF » imprime les mouvements des gyms individuelles au même format que l’écran (une page par catégorie), et 🖨 sur chaque gymnaste pour l’imprimer seule']],
   ['2.6.2','2026-12-11',['FFG barres et poutre : la sortie compte toujours parmi les 7 éléments de la note de départ, quelle que soit sa valeur (les 6 autres sont les meilleurs)']],
   ['2.6.1','2026-12-09',['Licences : page « 🧑‍🏫 Entraîneurs » (licences des adhérents ayant la fonction Entraîneur), avec plein écran et feuille PDF','Import des e-licences : les licences des entraîneurs et autres adhérents sont aussi reconnues']],
@@ -4720,10 +4721,11 @@ document.addEventListener('keydown',ev=>{ if(LICV.box==null||!document.getElemen
 /* feuille A4 : licences d'une équipe l'une sous l'autre (impression ou « Enregistrer en PDF ») */
 function licvSheetHtml(){
   const fed=navFed(), comp=LICV.src&&CR.comps.find(c=>c.id===LICV.src), G=LICV.sheet==='*'?LICV.groups:[LICV.groups[+LICV.sheet]].filter(Boolean);
-  const pages=G.map(x=>{ const items=x.gs.map(g=>{ const f=licvFiles(g.id,fed)[0], n=((LIC.lic||[]).find(l=>l.licencie_id===g.id&&l.federation===fed)||{}).numero;
-      return `<div class="shi"><div class="shn">${esc(g.nom||'')} ${esc(g.prenom||'')}${n?' · '+esc(n):''}</div>${f&&LICV.u[f.id]?`<img src="${LICV.u[f.id]}" alt="Licence">`:`<div class="shm">${f?'Chargement de la licence…':'Pas de licence jointe'}${n?` — n° ${esc(n)}`:''}</div>`}</div>` }).join('');
+  /* seules les personnes qui ont une licence jointe sont imprimées */
+  const pages=G.map(x=>({...x,gs:x.gs.filter(g=>licvFiles(g.id,fed)[0])})).filter(x=>x.gs.length).map(x=>{ const items=x.gs.map(g=>{ const f=licvFiles(g.id,fed)[0], n=((LIC.lic||[]).find(l=>l.licencie_id===g.id&&l.federation===fed)||{}).numero;
+      return `<div class="shi"><div class="shn">${esc(g.nom||'')} ${esc(g.prenom||'')}${n?' · '+esc(n):''}</div>${LICV.u[f.id]?`<img src="${LICV.u[f.id]}" alt="Licence">`:'<div class="shm">Chargement de la licence…</div>'}</div>` }).join('');
     return `<div class="page"><div class="shh"><div><h1>${esc(x.t)}</h1><div style="font-size:12px;color:#444">${esc(CLUB&&CLUB.nom||'La Chaunoise')} · Licences ${fed} ${esc(SAISON)}${x.s?' · '+esc(x.s):''}</div></div>
-      <div class="shs">${comp?`${esc(comp.nom)}<br>${esc(crDateC(comp))}${comp.lieu?' · '+esc(comp.lieu):''}`:''}<br>${x.gs.length} gymnaste${x.gs.length>1?'s':''}</div></div>${items}</div>` }).join('');
+      <div class="shs">${comp?`${esc(comp.nom)}<br>${esc(crDateC(comp))}${comp.lieu?' · '+esc(comp.lieu):''}`:''}<br>${x.gs.length} ${LICV.src==='__ent'?'licence':'gymnaste'}${x.gs.length>1?'s':''}</div></div>${items}</div>` }).join('')||'<div class="page"><div class="shm">Aucune licence jointe à imprimer.</div></div>';
   return `<div class="shbar"><button class="btn primary" data-licv-sprint="1">🖨 Imprimer / Enregistrer en PDF</button><span style="color:#fff;font-size:13px">Dans la fenêtre d’impression, choisis « Enregistrer au format PDF » pour garder le fichier.</span><button class="btn shx" data-licv-sclose="1">✕ Fermer</button></div>${pages}`;
 }
 async function licvSheet(k){
