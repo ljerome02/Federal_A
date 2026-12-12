@@ -3999,8 +3999,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.7.1', APP_DATE='2026-12-12';
+const APP_VER='2.7.2', APP_DATE='2026-12-12';
 const APP_LOG=[
+  ['2.7.2','2026-12-12',['Résultats FFG : note = départ + 10 − pénalités des juges − autres pénalités (18,80 max)']],
   ['2.7.1','2026-12-12',['Résultats FFG : note de départ maximum 8,80 (D 7 + bonifications 1,5 + artistique 0,3) ; une case qui dépasse son maximum s’affiche en rouge']],
   ['2.7','2026-12-12',['Résultats FFG : note de départ = D (7) + bonifications (1,5) + artistique (0,3) = 8,80 max, nombre de juges par catégorie et par agrès, pénalités des juges moyennées sans la plus haute ni la plus basse (moyenne simple à 2 juges), déduites de la note de départ']],
   ['2.6.5','2026-12-11',['Bandeau « Nouvelle version disponible — Recharger » dès qu’une mise à jour de l’appli est en ligne (vérifié au démarrage, toutes les 5 minutes et au retour sur l’appli)']],
@@ -5962,7 +5963,7 @@ const crEdit=()=>(ROLE==='admin'||ROLE==='entraineur')&&CR.ok&&!OFFLINE;
 const crNum=v=>{ if(v==null||v==='') return null; const n=parseFloat(String(v).replace(',','.')); return Number.isFinite(n)?n:null };
 const crF=n=>n==null?'—':(Math.round(n*1000)/1000).toLocaleString('fr-FR',{maximumFractionDigits:3});
 /* FFG : départ = D (7 max) + bonifications (1,5 max) + artistique (0,3 max) = 8,80 max ; pénalités = moyenne des juges, sans la plus haute ni la plus basse dès 3 juges ;
-   note = départ − pénalités − autres pénalités. Sans notes de juges, la case « Pén. » sert de pénalité directe. */
+   note = départ + 10 − pénalités − autres pénalités (18,80 max). Sans notes de juges, la case « Pén. » sert de pénalité directe. */
 const CR_DEP_MAX=8.8, CR_DEP_PARTS={d:7,b:1.5,a:0.3}, CR_NJ=6;   // départ FFG : D 7 + bonifications 1,5 + artistique 0,3 = 8,80 max
 const crR3=v=>v==null?null:Math.round(v*1000)/1000;
 const crTrim=a=>{ let v=a.filter(x=>x!=null); if(!v.length) return null; if(v.length>=3) v=[...v].sort((x,y)=>x-y).slice(1,-1); return v.reduce((s,x)=>s+x,0)/v.length };
@@ -5971,7 +5972,7 @@ const crDep=x=>{ if(!x) return null; const d=crNum(x.d), b=crNum(x.b), a=crNum(x
 const crPen=x=>{ if(!x) return null; const j=crJ(x); return j.length?crR3(crTrim(j)):crNum(x.e) };
 const crDv=(fed,x)=>fed==='FFG'?crDep(x):crNum(x&&x.d), crEv=(fed,x)=>fed==='FFG'?crPen(x):crNum(x&&x.e);
 const crNote=(fed,x)=>{ if(!x) return null; const p=crNum(x.p)||0;
-  if(fed==='FFG'){ const pen=crPen(x); if(pen==null) return crNum(x.n); return crR3((crDep(x)||0)-pen-p) }
+  if(fed==='FFG'){ const pen=crPen(x); if(pen==null) return crNum(x.n); return crR3((crDep(x)||0)+10-pen-p) }   // + 10 points d'exécution
   const d=crNum(x.d), e=crNum(x.e); if(e==null) return crNum(x.n);   // la note se calcule dès que les fautes sont saisies
   return crR3((d||0)-(e||0)-p) };
 const crNjOf=(c,cat,ag)=>{ const v=((c&&c.juges)||{})[cat||'Sans catégorie']; return v&&+v[ag]||0 };
@@ -6190,7 +6191,7 @@ function crCompHtml(fed,cid){
     <div class="card"><h3>${ind?'Résultats individuels':'Gymnastes engagées'} (${rs.length})</h3>
       <div class="hint" style="margin:-4px 0 8px">Bouton <b>Q</b> : gymnaste${ind?'':' ou équipe'} qualifié(e) pour l’étape suivante${crNext(c.niveau,c.federation)?` (${esc(crNext(c.niveau,c.federation))})`:''}.</div>
       ${ind?`<div class="hint" style="margin:-4px 0 8px">Compétition individuelle : chaque gymnaste concourt dans la catégorie de son année d’âge (âge atteint en ${SY}) : ${INDIV_CATS.join(', ')}.</div>`:''}
-      <div class="hint" style="margin:-4px 0 8px">${fed==='FFG'?'Note de départ = D (7 max) + bonifications (1,5 max) + artistique (0,3 max) = 8,80 maximum. Choisis le nombre de juges de chaque agrès pour la catégorie : leurs pénalités sont moyennées sans la plus haute ni la plus basse (à 2 juges, simple moyenne), puis déduites de la note de départ avec les autres pénalités. Sans nombre de juges, la case « Pén. » reçoit directement la pénalité. Si tu n’as que la note finale, laisse les pénalités vides et saisis-la dans « Note ».':'Note = note de départ − fautes − pénalités. La note se calcule dès que '+L[1]+' est saisi. Si tu n’as que la note finale, laisse '+L[1]+' vide et saisis-la dans la dernière case.'}</div>
+      <div class="hint" style="margin:-4px 0 8px">${fed==='FFG'?'Note de départ = D (7 max) + bonifications (1,5 max) + artistique (0,3 max) = 8,80 maximum. Choisis le nombre de juges de chaque agrès pour la catégorie : leurs pénalités sont moyennées sans la plus haute ni la plus basse (à 2 juges, simple moyenne), puis : note = départ + 10 − pénalités − autres pénalités (18,80 maximum). Sans nombre de juges, la case « Pén. » reçoit directement la pénalité. Si tu n’as que la note finale, laisse les pénalités vides et saisis-la dans « Note ».':'Note = note de départ − fautes − pénalités. La note se calcule dès que '+L[1]+' est saisi. Si tu n’as que la note finale, laisse '+L[1]+' vide et saisis-la dans la dernière case.'}</div>
       ${ed?`<div class="lfoot" style="flex-wrap:wrap;margin-bottom:8px">${ind?`<select id="crAge" aria-label="Catégorie d’âge"><option value="">— Toutes les catégories d’âge —</option>${ageList.map(([l,n])=>`<option value="${esc(l)}" ${asel===l?'selected':''}>Fédéral A ${esc(l)} (${n} gymnaste${n>1?'s':''})</option>`).join('')}</select><button class="btn sm" data-cr-addage="1" ${asel?'':'disabled'} title="Ajouter toutes les gymnastes de cette catégorie">+ Toute la catégorie</button>`
           :`<select id="crTeam" aria-label="Équipe"><option value="">— Ajouter une équipe —</option>${teamList.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join('')}</select><button class="btn sm" data-cr-addteam="1">+ Équipe</button>`}
         <select id="crGym" aria-label="Gymnaste"><option value="">— Ajouter une gymnaste${asel?' ('+esc(asel)+')':''} —</option>${gymShown.map(g=>`<option value="${g.id}">${esc(gymName(g))}${ind?` — ${esc(indivCat(ageOf(g)))}`:''}</option>`).join('')}</select><button class="btn sm" data-cr-addgym="1">+ Gymnaste</button>
