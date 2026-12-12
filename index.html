@@ -4000,8 +4000,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.8', APP_DATE='2026-12-12';
+const APP_VER='2.8.1', APP_DATE='2026-12-12';
 const APP_LOG=[
+  ['2.8.1','2026-12-12',['Feuille de match : la photo n’est plus gardée ; la clé de lecture se met dans Paramètres › Mon compte, directement depuis le téléphone']],
   ['2.8','2026-12-12',['Résultats FFG : « 📷 Lire une feuille de match » lit les notes de nos gyms sur la photo de la feuille d’un agrès (D, bonifications, artistique, pénalités de chaque juge), tu vérifies et corriges, puis tu enregistres ; la photo est gardée dans Documents. La saisie à la main reste possible']],
   ['2.7.2','2026-12-12',['Résultats FFG : note = départ + 10 − pénalités des juges − autres pénalités (18,80 max)']],
   ['2.7.1','2026-12-12',['Résultats FFG : note de départ maximum 8,80 (D 7 + bonifications 1,5 + artistique 0,3) ; une case qui dépasse son maximum s’affiche en rouge']],
@@ -6059,6 +6060,32 @@ const crImgJpeg=(file,max=2000)=>new Promise((res,rej)=>{ const u=URL.createObje
   im.onload=()=>{ const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)), cv=document.createElement('canvas'); cv.width=Math.round(im.naturalWidth*k); cv.height=Math.round(im.naturalHeight*k);
     cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); URL.revokeObjectURL(u); cv.toBlob(b=>b?res(b):rej(new Error('image illisible')),'image/jpeg',0.85) };
   im.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error('format de photo non reconnu')) }; im.src=u });
+const CR_SCAN_PROMPT=`Tu lis la photo d'une feuille de notes de compétition de gymnastique (Fédération française de gymnastique). La photo peut être tournée de 90° : lis-la dans le bon sens.
+Le tableau a une ligne par gymnaste (nom en majuscules, prénom, catégorie, club) et des colonnes manuscrites, par exemple :
+« Diff. » (difficulté), « Bonif. » (bonifications), « BON. ART. » (artistique, une case par juge J1, J2…), « NOTE E » (pénalités d'exécution, une case par juge J1, J2, J3, J4…), « Pén. » (autres pénalités), « Total ».
+Les nombres sont écrits à la main avec une virgule décimale (ex. 6,8). Un trait, une barre « / », une case vide ou une croix « X » veut dire : pas de valeur.
+Réponds UNIQUEMENT avec un objet JSON, sans texte autour, de la forme :
+{"agres":"saut|barres|poutre|sol|arcons|anneaux|parallele|fixe|inconnu","titre":"texte du titre","nb_juges":<nombre de colonnes de juges NOTE E réellement remplies>,
+ "lignes":[{"nom":"NOM","prenom":"Prénom","categorie":"…","club":"…","d":<nombre|null>,"bonif":<nombre|null>,"art":[<nombres>],"e":[<nombres, un par juge J1, J2… dans l'ordre>],"pen":<nombre|null>,"total":<nombre|null>,"doute":"<ce qui est difficile à lire, sinon vide>"}]}
+Utilise le point comme séparateur décimal dans le JSON. N'invente aucune valeur : si un chiffre est illisible, mets null et explique dans « doute ».`;
+const CR_AKEY='fa-akey', CR_AMODEL='claude-sonnet-5-5';
+/* lecture : avec la clé enregistrée sur cet appareil (Paramètres › Mon compte), sinon par la fonction Supabase « lire-feuille » si une clé y est installée */
+async function crScanRead(cid,b64){
+  const key=lsGet(CR_AKEY);
+  if(key){
+    const r=await withTimeout(fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:CR_AMODEL,max_tokens:4000,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},{type:'text',text:CR_SCAN_PROMPT}]}]})}),120000);
+    const out=await r.json().catch(()=>({})), msg=(out.error&&out.error.message)||'';
+    if(!r.ok) throw new Error(r.status===401||r.status===403?'clé refusée : vérifie-la dans Paramètres › Mon compte':/credit|balance/i.test(msg)?'plus de crédit sur ton compte console.anthropic.com':msg||'erreur '+r.status);
+    const m=(out.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').match(/\{[\s\S]*\}/);
+    if(!m) throw new Error('feuille illisible : reprends la photo bien à plat, sans reflet'); return JSON.parse(m[0]);
+  }
+  const {data,error}=await withTimeout(sb.functions.invoke('lire-feuille',{body:{competition_id:cid,image:b64,media_type:'image/jpeg'}}),120000);
+  if(error){ let m=''; try{ const j=await error.context.json(); m=j.error+(j.detail?' ('+j.detail+')':'') }catch(_){ m=error.message }
+    throw new Error(/^cle_absente/.test(m)||!m||/non-2xx|404/i.test(m)?'ajoute d’abord ta clé de lecture dans Paramètres › Mon compte. En attendant, saisis les notes à la main.'
+      :/^acces/.test(m)?'accès refusé':/^illisible/.test(m)?'feuille illisible : reprends la photo bien à plat, sans reflet':m) }
+  return data;
+}
 const crScanKey=s=>norm(s).replace(/[^a-z]/g,'');
 function crScanMatch(cid,L){
   const rs=crResOf(cid).map(r=>S.gyms.find(x=>x.id===r.licencie_id)).filter(Boolean), k=crScanKey;
@@ -6092,7 +6119,7 @@ function crScanHtml(cid){
   return `<div class="crscan"><h4>📷 Feuille lue${X.titre?' : '+esc(X.titre):''} — vérifie avant d’enregistrer</h4>
     <div class="lfoot" style="flex-wrap:wrap;margin-bottom:6px"><label>Agrès <select data-crs-ag="1"><option value="">— à choisir —</option>${CR_AG.map(([k,l])=>`<option value="${k}" ${X.ag===k?'selected':''}>${l}</option>`).join('')}</select></label>
       <label>Juges <select data-crs-nj="1">${[1,2,3,4,5,6].map(n=>`<option ${X.nj===n?'selected':''}>${n}</option>`).join('')}</select></label>
-      <span class="hint">Compare avec la photo (elle est gardée dans Documents). Corrige une case si besoin ; les lignes grisées (autres clubs) ne sont pas enregistrées.</span></div>
+      <span class="hint">Compare avec la feuille. Corrige une case si besoin ; les lignes grisées (autres clubs) ne sont pas enregistrées.</span></div>
     <div class="ltwrap"><table class="ltb"><thead><tr><th>Gymnaste</th><th>D</th><th>Bon.</th><th>Art.</th>${Array.from({length:X.nj},(_,k)=>`<th>J${k+1}</th>`).join('')}<th>Autres pén.</th><th>Note</th><th></th></tr></thead><tbody>${X.rows.map(tr).join('')}</tbody></table></div>
     <div class="lfoot" style="margin-top:8px"><button class="btn sm primary" data-crs-save="1" ${nb&&X.ag?'':'disabled'}>✓ Enregistrer les notes (${nb} gym${nb>1?'s':''})</button><button class="btn sm" data-crs-cancel="1">Annuler</button></div></div>`;
 }
@@ -6115,14 +6142,7 @@ document.addEventListener('change',async ev=>{
   if(f.type&&!/^image\//.test(f.type)) return toast('Choisis une photo de la feuille');
   CR.scanBusy=cid; CR.scan=null; renderMain();
   try{ const blob=await crImgJpeg(f), b64=await crB64(blob);
-    if(!(CR.docsErr&&/competition_documents/.test(CR.docsErr))) try{   // la photo est gardée dans les documents de la compétition
-      const nm=`Feuille de match ${new Date().toLocaleDateString('fr-FR')} ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.jpg`;
-      const r=await withTimeout(sb.from('competition_documents').insert({competition_id:cid,club_id:CLUB.id,nom:nm,mime:'image/jpeg',taille:blob.size,contenu_b64:b64}).select('id,competition_id,nom,mime,taille,created_at'),60000); chk(r);
-      CR.docs=[...(CR.docs||[]),r.data[0]]; CRD_CACHE[r.data[0].id]=b64; lsSet('fa-cdocs-'+CLUB.id,CR.docs) }catch(e){}
-    const {data,error}=await withTimeout(sb.functions.invoke('lire-feuille',{body:{competition_id:cid,image:b64,media_type:'image/jpeg'}}),120000);
-    if(error){ let m=''; try{ const j=await error.context.json(); m=j.error+(j.detail?' ('+j.detail+')':'') }catch(_){ m=error.message }
-      throw new Error(/^cle_absente/.test(m)?'la lecture automatique n’est pas encore activée (clé à ajouter dans Supabase). La photo est gardée dans Documents : saisis les notes à la main.'
-        :/^acces/.test(m)?'accès refusé':/^illisible/.test(m)?'feuille illisible : reprends la photo bien à plat, sans reflet':m||'erreur inconnue') }
+    const data=await crScanRead(cid,b64);
     CR.scan=crScanBuild(cid,data);
     if(!CR.scan.rows.some(x=>x.gid)) toast('Aucune gym du club reconnue : choisis-les dans la liste');
   }catch(e){ toast('Lecture impossible : '+(OFFLINE||isNetErr(e)?'pas de connexion':e.message)) }
@@ -6139,6 +6159,10 @@ document.addEventListener('change',ev=>{
   else if(t.dataset.crsAg){ X.ag=t.value; renderMain() }
   else if(t.dataset.crsNj){ X.nj=+t.value||1; renderMain() }
 });
+document.addEventListener('click',ev=>{ const t=ev.target.closest&&ev.target.closest('#bAkSave,#bAkDel'); if(!t) return;
+  if(t.id==='bAkDel'){ if(confirm('Retirer la clé de lecture de cet appareil ?')){ try{ localStorage.removeItem(CR_AKEY) }catch(e){} toast('Clé retirée'); renderMain() } return }
+  const v=(document.getElementById('akIn').value||'').trim(); if(!/^sk-ant-\S{20,}$/.test(v)) return toast('Clé non reconnue : elle commence par « sk-ant- »');
+  lsSet(CR_AKEY,v); toast('Clé enregistrée sur cet appareil'); renderMain() });
 document.addEventListener('click',ev=>{ const t=ev.target.closest&&ev.target.closest('[data-crs-save],[data-crs-cancel]'); if(!t) return;
   if(t.dataset.crsCancel){ CR.scan=null; renderMain(); return } if(crEdit()) crScanSave() });
 /* ---------- documents d'une compétition (organigramme, convocation…) ---------- */
@@ -6280,7 +6304,7 @@ function crCompHtml(fed,cid){
     <div class="card"><h3>${ind?'Résultats individuels':'Gymnastes engagées'} (${rs.length})</h3>
       <div class="hint" style="margin:-4px 0 8px">Bouton <b>Q</b> : gymnaste${ind?'':' ou équipe'} qualifié(e) pour l’étape suivante${crNext(c.niveau,c.federation)?` (${esc(crNext(c.niveau,c.federation))})`:''}.</div>
       ${ind?`<div class="hint" style="margin:-4px 0 8px">Compétition individuelle : chaque gymnaste concourt dans la catégorie de son année d’âge (âge atteint en ${SY}) : ${INDIV_CATS.join(', ')}.</div>`:''}
-      <div class="hint" style="margin:-4px 0 8px">${fed==='FFG'?'Note de départ = D (7 max) + bonifications (1,5 max) + artistique (0,3 max) = 8,80 maximum. Choisis le nombre de juges de chaque agrès pour la catégorie : leurs pénalités sont moyennées sans la plus haute ni la plus basse (à 2 juges, simple moyenne), puis : note = départ + 10 − pénalités − autres pénalités (18,80 maximum). Sans nombre de juges, la case « Pén. » reçoit directement la pénalité. Si tu n’as que la note finale, laisse les pénalités vides et saisis-la dans « Note ». Avec « 📷 Lire une feuille de match », les notes sont lues sur la photo ; tu les vérifies avant de les enregistrer, et tu peux toujours les corriger à la main ici.':'Note = note de départ − fautes − pénalités. La note se calcule dès que '+L[1]+' est saisi. Si tu n’as que la note finale, laisse '+L[1]+' vide et saisis-la dans la dernière case.'}</div>
+      <div class="hint" style="margin:-4px 0 8px">${fed==='FFG'?'Note de départ = D (7 max) + bonifications (1,5 max) + artistique (0,3 max) = 8,80 maximum. Choisis le nombre de juges de chaque agrès pour la catégorie : leurs pénalités sont moyennées sans la plus haute ni la plus basse (à 2 juges, simple moyenne), puis : note = départ + 10 − pénalités − autres pénalités (18,80 maximum). Sans nombre de juges, la case « Pén. » reçoit directement la pénalité. Si tu n’as que la note finale, laisse les pénalités vides et saisis-la dans « Note ». Avec « 📷 Lire une feuille de match », les notes sont lues sur la photo ; tu les vérifies avant de les enregistrer (la photo n’est pas gardée), et tu peux toujours les corriger à la main ici.':'Note = note de départ − fautes − pénalités. La note se calcule dès que '+L[1]+' est saisi. Si tu n’as que la note finale, laisse '+L[1]+' vide et saisis-la dans la dernière case.'}</div>
       ${ed?`<div class="lfoot" style="flex-wrap:wrap;margin-bottom:8px">${ind?`<select id="crAge" aria-label="Catégorie d’âge"><option value="">— Toutes les catégories d’âge —</option>${ageList.map(([l,n])=>`<option value="${esc(l)}" ${asel===l?'selected':''}>Fédéral A ${esc(l)} (${n} gymnaste${n>1?'s':''})</option>`).join('')}</select><button class="btn sm" data-cr-addage="1" ${asel?'':'disabled'} title="Ajouter toutes les gymnastes de cette catégorie">+ Toute la catégorie</button>`
           :`<select id="crTeam" aria-label="Équipe"><option value="">— Ajouter une équipe —</option>${teamList.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join('')}</select><button class="btn sm" data-cr-addteam="1">+ Équipe</button>`}
         <select id="crGym" aria-label="Gymnaste"><option value="">— Ajouter une gymnaste${asel?' ('+esc(asel)+')':''} —</option>${gymShown.map(g=>`<option value="${g.id}">${esc(gymName(g))}${ind?` — ${esc(indivCat(ageOf(g)))}`:''}</option>`).join('')}</select><button class="btn sm" data-cr-addgym="1">+ Gymnaste</button>
@@ -6588,7 +6612,11 @@ function renderParam(){
     <div class="card"><h3>⤒ Importer</h3><div class="hint" style="margin-bottom:10px">Recharge une sauvegarde complète, ou une ou plusieurs fiches gymnaste (fichiers .json). Les gymnastes sont ajoutées au club.</div><button type="button" class="btn" id="bImport">⤒ Choisir un fichier…</button></div></div>`;
   if(PARAM.tab==='compte') return head+`<div class="card"><h3>Mon compte</h3>
     <div class="lgrid"><div><div class="hint">E-mail</div><b>${esc(SESSION?.user?.email||'')}</b></div><div><div class="hint">Club</div><b>${esc(CLUB.nom)}</b></div><div><div class="hint">Rôle</div><b>${ROLE_LBL[ROLE]||''}</b></div></div>
-    <div class="lfoot" style="margin-top:14px"><button type="button" class="btn" id="bLogout">Se déconnecter</button></div></div>`;
+    <div class="lfoot" style="margin-top:14px"><button type="button" class="btn" id="bLogout">Se déconnecter</button></div></div>
+    ${ROLE==='admin'||ROLE==='entraineur'?(()=>{ const k=lsGet(CR_AKEY); return `<div class="card"><h3>📷 Lecture des feuilles de match</h3>
+      <div class="hint" style="margin-bottom:8px">Pour que « Lire une feuille de match » (Résultats FFG) lise les notes sur la photo, colle ici une clé API Claude, créée sur <b>console.anthropic.com</b> › API Keys (chaque photo coûte quelques centimes de crédit). La clé reste <b>sur cet appareil</b> : elle n’est envoyée ni au club ni dans l’application en ligne. À refaire sur chaque téléphone ou tablette.</div>
+      ${k?`<div style="margin-bottom:8px">✅ Clé enregistrée sur cet appareil (…${esc(String(k).slice(-4))})</div>`:''}
+      <div class="lfoot" style="flex-wrap:wrap"><input type="password" id="akIn" autocomplete="off" placeholder="sk-ant-…" style="flex:1;min-width:200px" aria-label="Clé API"><button type="button" class="btn primary" id="bAkSave">Enregistrer</button>${k?'<button type="button" class="btn" id="bAkDel">Retirer la clé</button>':''}</div></div>` })():''}`;
   return head+renderParamLists();
 }
 function renderParamLists(){
