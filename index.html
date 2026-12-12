@@ -808,7 +808,7 @@ details.crdates{display:block}details.crdates .dckbox{display:flex;flex-wrap:wra
 .nvsubi:hover{background:#f2f4f6}.nvsubi.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}.nvsubn{color:var(--muted);font-size:12px}
 .crtb td,.crtb th{vertical-align:top}.crag{white-space:nowrap}.crag .crin{margin:0 2px 0 0;padding:4px 5px;font-size:13px}.crnn{display:inline-block;min-width:54px;text-align:right;padding-left:4px}
 .crpass td{vertical-align:middle}.crpass td:nth-child(3) b{color:var(--accent,#0e7490)}
-.crtot{white-space:nowrap}.crl{display:flex;align-items:center;gap:2px;margin:2px 0;flex-wrap:nowrap}.crk2{font-size:11px;color:var(--muted);margin:0 2px 0 4px}.crk2:first-child{margin-left:0}.crdp,.crpm{font-size:13px;margin-left:4px}.crbad{color:#c0392b}.crnj{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 6px}.crnj select{padding:2px 4px}.crtb td:nth-last-child(2){white-space:nowrap}.crbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.crdocs{display:flex;flex-direction:column;gap:6px}.crdoc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.crag .crin{width:50px}.crg{min-width:150px}.crrow{cursor:pointer}.crrow:hover{background:#f6f8fa}
+.crtot{white-space:nowrap}.crl{display:flex;align-items:center;gap:2px;margin:2px 0;flex-wrap:nowrap}.crk2{font-size:11px;color:var(--muted);margin:0 2px 0 4px}.crk2:first-child{margin-left:0}.crdp,.crpm{font-size:13px;margin-left:4px}.crbad{color:#c0392b}.crbadin{border-color:#c0392b!important;color:#c0392b}.crnj{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 6px}.crnj select{padding:2px 4px}.crtb td:nth-last-child(2){white-space:nowrap}.crbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.crdocs{display:flex;flex-direction:column;gap:6px}.crdoc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.crag .crin{width:50px}.crg{min-width:150px}.crrow{cursor:pointer}.crrow:hover{background:#f6f8fa}
 .crks{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.crk{border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:120px;background:#fafbfc}.crk b{font-size:20px}
 .crsvg{width:100%;max-width:640px;height:auto;display:block;margin:6px 0 10px}.crsl{font-size:12px;font-weight:700;fill:var(--accent-ink)}.crsx{font-size:11px;fill:#7c8792}
 .barb{display:block;width:100%;text-align:left;background:transparent;border:0;padding:4px 6px;margin:0 -6px;border-radius:8px;cursor:pointer;font:inherit;color:inherit}
@@ -3999,9 +3999,10 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.7', APP_DATE='2026-12-12';
+const APP_VER='2.7.1', APP_DATE='2026-12-12';
 const APP_LOG=[
-  ['2.7','2026-12-12',['Résultats FFG : note de départ = D + bonifications + artistique (8,30 max), nombre de juges par catégorie et par agrès, pénalités des juges moyennées sans la plus haute ni la plus basse (moyenne simple à 2 juges), déduites de la note de départ']],
+  ['2.7.1','2026-12-12',['Résultats FFG : note de départ maximum 8,80 (D 7 + bonifications 1,5 + artistique 0,3) ; une case qui dépasse son maximum s’affiche en rouge']],
+  ['2.7','2026-12-12',['Résultats FFG : note de départ = D (7) + bonifications (1,5) + artistique (0,3) = 8,80 max, nombre de juges par catégorie et par agrès, pénalités des juges moyennées sans la plus haute ni la plus basse (moyenne simple à 2 juges), déduites de la note de départ']],
   ['2.6.5','2026-12-11',['Bandeau « Nouvelle version disponible — Recharger » dès qu’une mise à jour de l’appli est en ligne (vérifié au démarrage, toutes les 5 minutes et au retour sur l’appli)']],
   ['2.6.4','2026-12-11',['Feuille PDF des licences : seules les licences jointes sont imprimées (plus de cadres « Pas de licence jointe »)','Licences des entraîneurs : nom et prénom affichés']],
   ['2.6.3','2026-12-11',['Résumé › Individuelles : « 🖨 Imprimer / PDF » imprime les mouvements des gyms individuelles au même format que l’écran (une page par catégorie), et 🖨 sur chaque gymnaste pour l’imprimer seule']],
@@ -5960,9 +5961,9 @@ const crFed=()=>UI.view==='cresu'?'UFOLEP':'FFG';
 const crEdit=()=>(ROLE==='admin'||ROLE==='entraineur')&&CR.ok&&!OFFLINE;
 const crNum=v=>{ if(v==null||v==='') return null; const n=parseFloat(String(v).replace(',','.')); return Number.isFinite(n)?n:null };
 const crF=n=>n==null?'—':(Math.round(n*1000)/1000).toLocaleString('fr-FR',{maximumFractionDigits:3});
-/* FFG : départ = D + bonifications + artistique (8,30 max) ; pénalités = moyenne des juges, sans la plus haute ni la plus basse dès 3 juges ;
+/* FFG : départ = D (7 max) + bonifications (1,5 max) + artistique (0,3 max) = 8,80 max ; pénalités = moyenne des juges, sans la plus haute ni la plus basse dès 3 juges ;
    note = départ − pénalités − autres pénalités. Sans notes de juges, la case « Pén. » sert de pénalité directe. */
-const CR_DEP_MAX=8.3, CR_NJ=6;
+const CR_DEP_MAX=8.8, CR_DEP_PARTS={d:7,b:1.5,a:0.3}, CR_NJ=6;   // départ FFG : D 7 + bonifications 1,5 + artistique 0,3 = 8,80 max
 const crR3=v=>v==null?null:Math.round(v*1000)/1000;
 const crTrim=a=>{ let v=a.filter(x=>x!=null); if(!v.length) return null; if(v.length>=3) v=[...v].sort((x,y)=>x-y).slice(1,-1); return v.reduce((s,x)=>s+x,0)/v.length };
 const crJ=x=>Array.from({length:CR_NJ},(_,i)=>crNum(x&&x['j'+i])).filter(v=>v!=null);
@@ -6189,7 +6190,7 @@ function crCompHtml(fed,cid){
     <div class="card"><h3>${ind?'Résultats individuels':'Gymnastes engagées'} (${rs.length})</h3>
       <div class="hint" style="margin:-4px 0 8px">Bouton <b>Q</b> : gymnaste${ind?'':' ou équipe'} qualifié(e) pour l’étape suivante${crNext(c.niveau,c.federation)?` (${esc(crNext(c.niveau,c.federation))})`:''}.</div>
       ${ind?`<div class="hint" style="margin:-4px 0 8px">Compétition individuelle : chaque gymnaste concourt dans la catégorie de son année d’âge (âge atteint en ${SY}) : ${INDIV_CATS.join(', ')}.</div>`:''}
-      <div class="hint" style="margin:-4px 0 8px">${fed==='FFG'?'Note de départ = D + bonifications + artistique (8,30 maximum). Choisis le nombre de juges de chaque agrès pour la catégorie : leurs pénalités sont moyennées sans la plus haute ni la plus basse (à 2 juges, simple moyenne), puis déduites de la note de départ avec les autres pénalités. Sans nombre de juges, la case « Pén. » reçoit directement la pénalité. Si tu n’as que la note finale, laisse les pénalités vides et saisis-la dans « Note ».':'Note = note de départ − fautes − pénalités. La note se calcule dès que '+L[1]+' est saisi. Si tu n’as que la note finale, laisse '+L[1]+' vide et saisis-la dans la dernière case.'}</div>
+      <div class="hint" style="margin:-4px 0 8px">${fed==='FFG'?'Note de départ = D (7 max) + bonifications (1,5 max) + artistique (0,3 max) = 8,80 maximum. Choisis le nombre de juges de chaque agrès pour la catégorie : leurs pénalités sont moyennées sans la plus haute ni la plus basse (à 2 juges, simple moyenne), puis déduites de la note de départ avec les autres pénalités. Sans nombre de juges, la case « Pén. » reçoit directement la pénalité. Si tu n’as que la note finale, laisse les pénalités vides et saisis-la dans « Note ».':'Note = note de départ − fautes − pénalités. La note se calcule dès que '+L[1]+' est saisi. Si tu n’as que la note finale, laisse '+L[1]+' vide et saisis-la dans la dernière case.'}</div>
       ${ed?`<div class="lfoot" style="flex-wrap:wrap;margin-bottom:8px">${ind?`<select id="crAge" aria-label="Catégorie d’âge"><option value="">— Toutes les catégories d’âge —</option>${ageList.map(([l,n])=>`<option value="${esc(l)}" ${asel===l?'selected':''}>Fédéral A ${esc(l)} (${n} gymnaste${n>1?'s':''})</option>`).join('')}</select><button class="btn sm" data-cr-addage="1" ${asel?'':'disabled'} title="Ajouter toutes les gymnastes de cette catégorie">+ Toute la catégorie</button>`
           :`<select id="crTeam" aria-label="Équipe"><option value="">— Ajouter une équipe —</option>${teamList.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join('')}</select><button class="btn sm" data-cr-addteam="1">+ Équipe</button>`}
         <select id="crGym" aria-label="Gymnaste"><option value="">— Ajouter une gymnaste${asel?' ('+esc(asel)+')':''} —</option>${gymShown.map(g=>`<option value="${g.id}">${esc(gymName(g))}${ind?` — ${esc(indivCat(ageOf(g)))}`:''}</option>`).join('')}</select><button class="btn sm" data-cr-addgym="1">+ Gymnaste</button>
@@ -6208,9 +6209,10 @@ function crSpark(vals,labels){
 }
 /* cellule FFG : D + bonif. + artistique = départ, puis pénalités des juges (selon le nombre de juges de l'agrès) */
 function crFfgParts(x,nj){ const dep=crDep(x), pen=crPen(x), j=crJ(x), nn=crNote('FFG',x);
-  return {dep:`= <b class="${dep!=null&&dep>CR_DEP_MAX+1e-9?'crbad':''}" title="${dep!=null&&dep>CR_DEP_MAX+1e-9?'Plus que le maximum de 8,30':'Note de départ'}">${crF(dep)}</b>`,
+  return {dep:`= <b class="${dep!=null&&dep>CR_DEP_MAX+1e-9?'crbad':''}" title="${dep!=null&&dep>CR_DEP_MAX+1e-9?'Plus que le maximum de 8,80':'Note de départ'}">${crF(dep)}</b>`,
     pen:nj?`→ ${crF(pen)}${j.length&&j.length<nj?` <span class="hint">(${j.length}/${nj})</span>`:''}`:'', nn:pen!=null?`<b>${crF(nn)}</b>`:null} }
 function crFfgCell(gid,a,x,nj,inp){ const P=crFfgParts(x,nj);
+  const inp0=inp; inp=(g,ag,f,v,w)=>{ const h=inp0(g,ag,f,v,w), mx=CR_DEP_PARTS[f], n=crNum(v); return mx!=null&&n!=null&&n>mx+1e-9?h.replace('class="crin"',`class="crin crbadin" title="Maximum ${String(mx).replace('.',',')}"`):h };
   return `<div class="crl"><span class="crk2">D</span>${inp(gid,a,'d',x.d,46)}<span class="crk2">Bon.</span>${inp(gid,a,'b',x.b,40)}<span class="crk2">Art.</span>${inp(gid,a,'a',x.a,40)}<span class="crdp">${P.dep}</span></div>
     <div class="crl"><span class="crk2">Pén.</span>${nj?Array.from({length:nj},(_,i)=>inp(gid,a,'j'+i,x['j'+i],40)).join('')+`<span class="crpm">${P.pen}</span>`:inp(gid,a,'e',x.e,44)}<span class="crk2">Autres</span>${inp(gid,a,'p',x.p,40)}</div>
     <div class="crl"><span class="crk2">Note</span><span class="crnn">${P.nn||inp(gid,a,'n',x.n,60)}</span></div>` }
