@@ -91,3 +91,6 @@ create policy comp_equipes_ecriture on public.competition_equipes
 
 revoke all on public.competitions, public.competition_resultats, public.competition_equipes from anon;
 grant select, insert, update, delete on public.competitions, public.competition_resultats, public.competition_equipes to authenticated;
+
+-- Nombre de juges par catégorie et par agrès : {"Fédéral A 12-13 ans": {"sol": 4, "poutre": 2}}
+alter table public.competitions add column if not exists juges jsonb not null default '{}'::jsonb;

@@ -808,7 +808,7 @@ details.crdates{display:block}details.crdates .dckbox{display:flex;flex-wrap:wra
 .nvsubi:hover{background:#f2f4f6}.nvsubi.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}.nvsubn{color:var(--muted);font-size:12px}
 .crtb td,.crtb th{vertical-align:top}.crag{white-space:nowrap}.crag .crin{margin:0 2px 0 0;padding:4px 5px;font-size:13px}.crnn{display:inline-block;min-width:54px;text-align:right;padding-left:4px}
 .crpass td{vertical-align:middle}.crpass td:nth-child(3) b{color:var(--accent,#0e7490)}
-.crtot{white-space:nowrap}.crtb td:nth-last-child(2){white-space:nowrap}.crbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.crdocs{display:flex;flex-direction:column;gap:6px}.crdoc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.crag .crin{width:50px}.crg{min-width:150px}.crrow{cursor:pointer}.crrow:hover{background:#f6f8fa}
+.crtot{white-space:nowrap}.crl{display:flex;align-items:center;gap:2px;margin:2px 0;flex-wrap:nowrap}.crk2{font-size:11px;color:var(--muted);margin:0 2px 0 4px}.crk2:first-child{margin-left:0}.crdp,.crpm{font-size:13px;margin-left:4px}.crbad{color:#c0392b}.crnj{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 6px}.crnj select{padding:2px 4px}.crtb td:nth-last-child(2){white-space:nowrap}.crbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.crdocs{display:flex;flex-direction:column;gap:6px}.crdoc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.crag .crin{width:50px}.crg{min-width:150px}.crrow{cursor:pointer}.crrow:hover{background:#f6f8fa}
 .crks{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.crk{border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:120px;background:#fafbfc}.crk b{font-size:20px}
 .crsvg{width:100%;max-width:640px;height:auto;display:block;margin:6px 0 10px}.crsl{font-size:12px;font-weight:700;fill:var(--accent-ink)}.crsx{font-size:11px;fill:#7c8792}
 .barb{display:block;width:100%;text-align:left;background:transparent;border:0;padding:4px 6px;margin:0 -6px;border-radius:8px;cursor:pointer;font:inherit;color:inherit}
@@ -3999,8 +3999,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.6.5', APP_DATE='2026-12-11';
+const APP_VER='2.7', APP_DATE='2026-12-12';
 const APP_LOG=[
+  ['2.7','2026-12-12',['Résultats FFG : note de départ = D + bonifications + artistique (8,30 max), nombre de juges par catégorie et par agrès, pénalités des juges moyennées sans la plus haute ni la plus basse (moyenne simple à 2 juges), déduites de la note de départ']],
   ['2.6.5','2026-12-11',['Bandeau « Nouvelle version disponible — Recharger » dès qu’une mise à jour de l’appli est en ligne (vérifié au démarrage, toutes les 5 minutes et au retour sur l’appli)']],
   ['2.6.4','2026-12-11',['Feuille PDF des licences : seules les licences jointes sont imprimées (plus de cadres « Pas de licence jointe »)','Licences des entraîneurs : nom et prénom affichés']],
   ['2.6.3','2026-12-11',['Résumé › Individuelles : « 🖨 Imprimer / PDF » imprime les mouvements des gyms individuelles au même format que l’écran (une page par catégorie), et 🖨 sur chaque gymnaste pour l’imprimer seule']],
@@ -5953,15 +5954,26 @@ const CR_NIV=['Départemental','Interdépartemental','Régional','Demi-finale','
 /* niveaux de chaque fédération : FFG départemental → interdépartemental → régional → France ; UFOLEP départemental → régional → demi-finale → France */
 const crNivs=fed=>CR_NIV.filter(n=>fed==='UFOLEP'?n!=='Interdépartemental':n!=='Demi-finale');
 /* FFG : note = D + E − pénalités ; UFOLEP : note = note de départ − fautes − pénalités */
-const CR_LBL={FFG:['D','E','Pén.'],UFOLEP:['Départ','Fautes','Pén.']};
+const CR_LBL={FFG:['Départ','Pén. juges','Autres pén.'],UFOLEP:['Départ','Fautes','Pén.']};
 let CR={club:null,loaded:false,loading:false,ok:null,err:'',comps:[],res:[],eqs:[],evts:[],docs:[],docsErr:'',tab:{FFG:'comp',UFOLEP:'comp'},sel:{FFG:null,UFOLEP:null},gsel:{FFG:null,UFOLEP:null}};
 const crFed=()=>UI.view==='cresu'?'UFOLEP':'FFG';
 const crEdit=()=>(ROLE==='admin'||ROLE==='entraineur')&&CR.ok&&!OFFLINE;
 const crNum=v=>{ if(v==null||v==='') return null; const n=parseFloat(String(v).replace(',','.')); return Number.isFinite(n)?n:null };
 const crF=n=>n==null?'—':(Math.round(n*1000)/1000).toLocaleString('fr-FR',{maximumFractionDigits:3});
-const crNote=(fed,x)=>{ if(!x) return null; const d=crNum(x.d), e=crNum(x.e), p=crNum(x.p)||0;
-  if(e==null) return crNum(x.n);   // la note se calcule dès que E (ou les fautes) est saisi
-  return Math.round(((fed==='FFG'?(d||0)+(e||0):(d||0)-(e||0))-p)*1000)/1000 };
+/* FFG : départ = D + bonifications + artistique (8,30 max) ; pénalités = moyenne des juges, sans la plus haute ni la plus basse dès 3 juges ;
+   note = départ − pénalités − autres pénalités. Sans notes de juges, la case « Pén. » sert de pénalité directe. */
+const CR_DEP_MAX=8.3, CR_NJ=6;
+const crR3=v=>v==null?null:Math.round(v*1000)/1000;
+const crTrim=a=>{ let v=a.filter(x=>x!=null); if(!v.length) return null; if(v.length>=3) v=[...v].sort((x,y)=>x-y).slice(1,-1); return v.reduce((s,x)=>s+x,0)/v.length };
+const crJ=x=>Array.from({length:CR_NJ},(_,i)=>crNum(x&&x['j'+i])).filter(v=>v!=null);
+const crDep=x=>{ if(!x) return null; const d=crNum(x.d), b=crNum(x.b), a=crNum(x.a); return d==null&&b==null&&a==null?null:crR3((d||0)+(b||0)+(a||0)) };
+const crPen=x=>{ if(!x) return null; const j=crJ(x); return j.length?crR3(crTrim(j)):crNum(x.e) };
+const crDv=(fed,x)=>fed==='FFG'?crDep(x):crNum(x&&x.d), crEv=(fed,x)=>fed==='FFG'?crPen(x):crNum(x&&x.e);
+const crNote=(fed,x)=>{ if(!x) return null; const p=crNum(x.p)||0;
+  if(fed==='FFG'){ const pen=crPen(x); if(pen==null) return crNum(x.n); return crR3((crDep(x)||0)-pen-p) }
+  const d=crNum(x.d), e=crNum(x.e); if(e==null) return crNum(x.n);   // la note se calcule dès que les fautes sont saisies
+  return crR3((d||0)-(e||0)-p) };
+const crNjOf=(c,cat,ag)=>{ const v=((c&&c.juges)||{})[cat||'Sans catégorie']; return v&&+v[ag]||0 };
 const crTotal=(fed,r)=>{ const v=crAgOf(fed,r.licencie_id).map(([a])=>crNote(fed,(r.notes||{})[a])).filter(x=>x!=null); return v.length?Math.round(v.reduce((a,b)=>a+b,0)*1000)/1000:null };
 const CR_FORM={indiv:'Individuel',equipe:'Par équipe'};
 /* qualification pour l'étape suivante (bouton Q) */
@@ -6026,6 +6038,8 @@ function crDepart(fed,gid,ag,cid){
   try{ if(fed==='FFG'){ const g=S.gyms.find(x=>x.id===gid), r=g&&cid&&crFormOf(cid)==='equipe'?teamCompute(g,ag):compute(gid,ag); return r&&r.nd?Math.round(r.nd*1000)/1000:null }
     const d=ufMv(gid,ag); if(!d||!((d.els||[]).length||(d.sauts||[]).length)) return null; return ufEv(gid,ag,d).total }catch(e){ return null }
 }
+function crDepParts(gid,ag,cid){ try{ const g=S.gyms.find(x=>x.id===gid), r=g&&cid&&crFormOf(cid)==='equipe'?teamCompute(g,ag):compute(gid,ag); if(!r||!r.nd) return null;
+  return ag==='saut'||r.diff==null?{d:crR3(r.nd),b:0}:{d:crR3(r.diff),b:crR3(r.bonus||0)} }catch(e){ return null } }
 const CR_T={};
 function crSaveRes(r){
   r.total=crTotal(crCompFed(r.competition_id),r);
@@ -6147,13 +6161,15 @@ function crCompHtml(fed,cid){
   const row=({r,g})=>{ const n=r.notes||{}, nb=crGymComps(fed,g.id).length;
     return `<tr><td class="crg"><b>${esc(g.nom||'')}</b> ${esc(g.prenom||'')}${nb>CR_MAX[fed]?` <span class="lb bad" title="Plus de ${CR_MAX[fed]} compétitions">${nb}/${CR_MAX[fed]}</span>`:''}<div class="hint">${ind?(()=>{ const a=ageOf(g); return a==null?'date de naissance manquante':`${esc(g.naissance.slice(0,4))} · ${a} ans (année d’âge)` })():esc(r.equipe||'sans équipe')}</div></td>
       ${(row.cols||CR_AG).map(([a])=>{ if(!crAgOf(fed,g.id).some(y=>y[0]===a)) return '<td class="crag hint">·</td>'; const x=n[a]||{}, auto=crNum(x.e)!=null, nn=crNote(fed,x);
+        if(fed==='FFG') return `<td class="crag">${crFfgCell(g.id,a,x,crNjOf(c,r.categorie,a),inp)}</td>`;
         return `<td class="crag">${inp(g.id,a,'d',x.d)}${inp(g.id,a,'e',x.e)}${inp(g.id,a,'p',x.p,44)}<span class="crnn">${auto?`<b>${crF(nn)}</b>`:inp(g.id,a,'n',x.n,60)}</span></td>` }).join('')}
       <td class="crtot"><b>${crF(crTotal(fed,r))}</b></td>
       <td><input class="crin" inputmode="numeric" data-cr-rk="${g.id}|rang" value="${r.rang??''}" ${dis} style="width:46px" aria-label="Rang"> / <input class="crin" inputmode="numeric" data-cr-rk="${g.id}|nb_classes" value="${r.nb_classes??''}" ${dis} style="width:46px" aria-label="Nombre de classées"> <button class="btn sm crq ${r.qualifie?'on':''}" data-cr-q="${g.id}" ${dis} title="${crQTitle(c,r.qualifie)}" aria-pressed="${!!r.qualifie}">Q</button></td>
       <td>${ed?`<button class="btn sm" data-cr-rm="${g.id}" aria-label="Retirer">✕</button>`:''}</td></tr>` };
-  const hd=cols=>`<thead><tr><th>Gymnaste</th>${cols.map(([,l])=>`<th class="crag">${l}<div class="hint">${L.join(' · ')} · note</div></th>`).join('')}<th>Total</th><th>Rang / classées · Q</th><th></th></tr></thead>`;
+  const hd=cols=>`<thead><tr><th>Gymnaste</th>${cols.map(([,l])=>`<th class="crag">${l}<div class="hint">${fed==='FFG'?'D + Bon. + Art. = départ · pén. juges':L.join(' · ')+' · note'}</div></th>`).join('')}<th>Total</th><th>Rang / classées · Q</th><th></th></tr></thead>`;
   const tables=cats.map(cat=>{ const l=rs.filter(x=>(x.r.categorie||'Sans catégorie')===cat).sort((a,b)=>byName(a.g,b.g)), cols=crAgCols(fed,l.map(x=>x.g.id)); row.cols=cols;
-    const h=`<h4 style="margin:14px 0 6px">${esc(cat)}</h4><div class="ltwrap"><table class="ltb crtb">${hd(cols)}<tbody>${l.map(row).join('')}</tbody></table></div>`; row.cols=null; return h }).join('');
+    const nj=fed==='FFG'?`<div class="crnj"><span class="hint">Nombre de juges :</span>${cols.map(([a,lb])=>`<label>${lb} <select data-cr-nj="${esc(cat)}|${a}" ${dis}>${['',1,2,3,4,5,6].map(n=>`<option value="${n}" ${crNjOf(c,cat,a)==(n||0)?'selected':''}>${n||'—'}</option>`).join('')}</select></label>`).join('')}</div>`:'';
+    const h=`<h4 style="margin:14px 0 6px">${esc(cat)}</h4>${nj}<div class="ltwrap"><table class="ltb crtb">${hd(cols)}<tbody>${l.map(row).join('')}</tbody></table></div>`; row.cols=null; return h }).join('');
   /* équipes : celles du club représentées dans cette compétition */
   const teams=ind?[]:[...new Map(rs.filter(x=>x.r.equipe).map(x=>{ const cc=crCatOf(fed,x.g.id,form); return [cc.equipe_ref||x.r.equipe,{ref:cc.equipe_ref||x.r.equipe,nom:x.r.equipe,cat:x.r.categorie}] })).values()];
   const eqRow=t=>{ const q=CR.eqs.find(e=>e.competition_id===cid&&e.equipe_ref===t.ref)||{};
@@ -6173,7 +6189,7 @@ function crCompHtml(fed,cid){
     <div class="card"><h3>${ind?'Résultats individuels':'Gymnastes engagées'} (${rs.length})</h3>
       <div class="hint" style="margin:-4px 0 8px">Bouton <b>Q</b> : gymnaste${ind?'':' ou équipe'} qualifié(e) pour l’étape suivante${crNext(c.niveau,c.federation)?` (${esc(crNext(c.niveau,c.federation))})`:''}.</div>
       ${ind?`<div class="hint" style="margin:-4px 0 8px">Compétition individuelle : chaque gymnaste concourt dans la catégorie de son année d’âge (âge atteint en ${SY}) : ${INDIV_CATS.join(', ')}.</div>`:''}
-      <div class="hint" style="margin:-4px 0 8px">${fed==='FFG'?'Note = D + E − pénalités.':'Note = note de départ − fautes − pénalités.'} La note se calcule dès que ${L[1]} est saisi. Si tu n’as que la note finale, laisse ${L[1]} vide et saisis-la dans la dernière case.</div>
+      <div class="hint" style="margin:-4px 0 8px">${fed==='FFG'?'Note de départ = D + bonifications + artistique (8,30 maximum). Choisis le nombre de juges de chaque agrès pour la catégorie : leurs pénalités sont moyennées sans la plus haute ni la plus basse (à 2 juges, simple moyenne), puis déduites de la note de départ avec les autres pénalités. Sans nombre de juges, la case « Pén. » reçoit directement la pénalité. Si tu n’as que la note finale, laisse les pénalités vides et saisis-la dans « Note ».':'Note = note de départ − fautes − pénalités. La note se calcule dès que '+L[1]+' est saisi. Si tu n’as que la note finale, laisse '+L[1]+' vide et saisis-la dans la dernière case.'}</div>
       ${ed?`<div class="lfoot" style="flex-wrap:wrap;margin-bottom:8px">${ind?`<select id="crAge" aria-label="Catégorie d’âge"><option value="">— Toutes les catégories d’âge —</option>${ageList.map(([l,n])=>`<option value="${esc(l)}" ${asel===l?'selected':''}>Fédéral A ${esc(l)} (${n} gymnaste${n>1?'s':''})</option>`).join('')}</select><button class="btn sm" data-cr-addage="1" ${asel?'':'disabled'} title="Ajouter toutes les gymnastes de cette catégorie">+ Toute la catégorie</button>`
           :`<select id="crTeam" aria-label="Équipe"><option value="">— Ajouter une équipe —</option>${teamList.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join('')}</select><button class="btn sm" data-cr-addteam="1">+ Équipe</button>`}
         <select id="crGym" aria-label="Gymnaste"><option value="">— Ajouter une gymnaste${asel?' ('+esc(asel)+')':''} —</option>${gymShown.map(g=>`<option value="${g.id}">${esc(gymName(g))}${ind?` — ${esc(indivCat(ageOf(g)))}`:''}</option>`).join('')}</select><button class="btn sm" data-cr-addgym="1">+ Gymnaste</button>
@@ -6190,6 +6206,14 @@ function crSpark(vals,labels){
     ${pts.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--accent)"/><text x="${X(p[0])}" y="${Y(p[1])-10}" text-anchor="middle" class="crsl">${crF(p[1])}</text>`).join('')}
     ${labels.map((l,i)=>`<text x="${X(i)}" y="${H-6}" text-anchor="middle" class="crsx">${esc(l)}</text>`).join('')}</svg>`;
 }
+/* cellule FFG : D + bonif. + artistique = départ, puis pénalités des juges (selon le nombre de juges de l'agrès) */
+function crFfgParts(x,nj){ const dep=crDep(x), pen=crPen(x), j=crJ(x), nn=crNote('FFG',x);
+  return {dep:`= <b class="${dep!=null&&dep>CR_DEP_MAX+1e-9?'crbad':''}" title="${dep!=null&&dep>CR_DEP_MAX+1e-9?'Plus que le maximum de 8,30':'Note de départ'}">${crF(dep)}</b>`,
+    pen:nj?`→ ${crF(pen)}${j.length&&j.length<nj?` <span class="hint">(${j.length}/${nj})</span>`:''}`:'', nn:pen!=null?`<b>${crF(nn)}</b>`:null} }
+function crFfgCell(gid,a,x,nj,inp){ const P=crFfgParts(x,nj);
+  return `<div class="crl"><span class="crk2">D</span>${inp(gid,a,'d',x.d,46)}<span class="crk2">Bon.</span>${inp(gid,a,'b',x.b,40)}<span class="crk2">Art.</span>${inp(gid,a,'a',x.a,40)}<span class="crdp">${P.dep}</span></div>
+    <div class="crl"><span class="crk2">Pén.</span>${nj?Array.from({length:nj},(_,i)=>inp(gid,a,'j'+i,x['j'+i],40)).join('')+`<span class="crpm">${P.pen}</span>`:inp(gid,a,'e',x.e,44)}<span class="crk2">Autres</span>${inp(gid,a,'p',x.p,40)}</div>
+    <div class="crl"><span class="crk2">Note</span><span class="crnn">${P.nn||inp(gid,a,'n',x.n,60)}</span></div>` }
 const crAvg=a=>{ const v=a.filter(x=>x!=null); return v.length?v.reduce((s,x)=>s+x,0)/v.length:null };
 function crGymHtml(fed){
   const gs=[...new Set(CR.res.filter(r=>crCompFed(r.competition_id)===fed).map(r=>r.licencie_id))].map(id=>S.gyms.find(g=>g.id===id)).filter(Boolean).sort(byName);
@@ -6198,11 +6222,11 @@ function crGymHtml(fed){
   const cs=crGymComps(fed,gid), rows=cs.map(c=>({c,r:CR.res.find(r=>r.competition_id===c.id&&r.licencie_id===gid)}));
   const L=CR_LBL[fed];
   const tr=rows.map(({c,r})=>`<tr><td>${crDate(c.date_comp)}</td><td><b>${esc(c.nom)}</b><div class="hint">${esc(c.niveau||'')}${r.categorie?' · '+esc(r.categorie):''}</div></td>
-    ${crAgOf(fed,gid).map(([a])=>{ const x=(r.notes||{})[a]||{}, n=crNote(fed,x); return `<td title="${L[0]} ${crF(crNum(x.d))} · ${L[1]} ${crF(crNum(x.e))} · ${L[2]} ${crF(crNum(x.p))}">${crF(n)}${crNum(x.d)!=null?`<div class="hint">${crF(crNum(x.d))} · ${crF(crNum(x.e))}</div>`:''}</td>` }).join('')}
+    ${crAgOf(fed,gid).map(([a])=>{ const x=(r.notes||{})[a]||{}, n=crNote(fed,x); return `<td title="${L[0]} ${crF(crDv(fed,x))} · ${L[1]} ${crF(crEv(fed,x))} · ${L[2]} ${crF(crNum(x.p))}">${crF(n)}${crDv(fed,x)!=null?`<div class="hint">${crF(crDv(fed,x))} · ${crF(crEv(fed,x))}</div>`:''}</td>` }).join('')}
     <td><b>${crF(crTotal(fed,r))}</b></td><td>${r.rang?`${crRk(r.rang)}${r.nb_classes?' / '+r.nb_classes:''}`:'—'}${crQBadge(r.qualifie)}</td></tr>`).join('');
   const tots=rows.map(x=>crTotal(fed,x.r)), ranks=rows.map(x=>x.r.rang).filter(Boolean);
-  const per=crAgOf(fed,gid).map(([a,l])=>{ const xs=rows.map(x=>(x.r.notes||{})[a]||{}); return {a,l,n:crAvg(xs.map(x=>crNote(fed,x))),best:Math.max(...xs.map(x=>crNote(fed,x)??-1)),d:crAvg(xs.map(x=>crNum(x.d))),e:crAvg(xs.map(x=>crNum(x.e))),p:crAvg(xs.map(x=>crNum(x.p)))} });
-  const lost=per.map(x=>({l:x.l,v:fed==='FFG'?(x.e==null?null:10-x.e+(x.p||0)):(x.e==null?null:x.e+(x.p||0))})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
+  const per=crAgOf(fed,gid).map(([a,l])=>{ const xs=rows.map(x=>(x.r.notes||{})[a]||{}); return {a,l,n:crAvg(xs.map(x=>crNote(fed,x))),best:Math.max(...xs.map(x=>crNote(fed,x)??-1)),d:crAvg(xs.map(x=>crDv(fed,x))),e:crAvg(xs.map(x=>crEv(fed,x))),p:crAvg(xs.map(x=>crNum(x.p)))} });
+  const lost=per.map(x=>({l:x.l,v:x.e==null?null:x.e+(x.p||0)})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
   const card=(t,v,s)=>`<div class="crk"><div class="hint">${t}</div><b>${v}</b>${s?`<div class="hint">${s}</div>`:''}</div>`;
   return `<div class="card"><div class="lfoot" style="flex-wrap:wrap"><label class="cbx">Gymnaste <select id="crGsel">${gs.map(g=>`<option value="${g.id}" ${g.id===gid?'selected':''}>${esc(gymName(g))}</option>`).join('')}</select></label>
       <span class="lb ${cs.length>CR_MAX[fed]?'bad':'ok'}">${cs.length} / ${CR_MAX[fed]} compétitions</span></div>
@@ -6211,7 +6235,7 @@ function crGymHtml(fed){
     ${crSpark(tots,rows.map(x=>crDate(x.c.date_comp)))}
     <div class="ltwrap"><table class="ltb"><thead><tr><th>Date</th><th>Compétition</th>${crAgOf(fed,gid).map(([,l])=>`<th>${l}</th>`).join('')}<th>Total</th><th>Classement</th></tr></thead><tbody>${tr}</tbody>
       <tfoot><tr><th></th><th>Moyenne</th>${per.map(x=>`<th>${crF(x.n)}</th>`).join('')}<th>${crF(crAvg(tots))}</th><th></th></tr></tfoot></table></div></div>
-    <div class="card"><h3>Par agrès</h3><div class="ltwrap"><table class="ltb"><thead><tr><th>Agrès</th><th>Note moyenne</th><th>Meilleure</th><th>${L[0]} moyen</th><th>${L[1]} moyen${fed==='FFG'?' (sur 10)':''}</th><th>${L[2]} moyennes</th></tr></thead>
+    <div class="card"><h3>Par agrès</h3><div class="ltwrap"><table class="ltb"><thead><tr><th>Agrès</th><th>Note moyenne</th><th>Meilleure</th><th>${L[0]} moyen</th><th>${L[1]} moyen${fed==='FFG'?'nes':''}</th><th>${L[2]} moyennes</th></tr></thead>
       <tbody>${per.map(x=>`<tr><td>${x.l}</td><td><b>${crF(x.n)}</b></td><td>${x.best<0?'—':crF(x.best)}</td><td>${crF(x.d)}</td><td>${crF(x.e)}</td><td>${crF(x.p)}</td></tr>`).join('')}</tbody></table></div>
       ${lost.length?`<div class="hint" style="margin-top:8px">Où elle perd le plus de points en exécution : ${lost.map(x=>`<b>${x.l}</b> (${crF(x.v)})`).join(', ')}.</div>`:''}</div>`;
 }
@@ -6298,7 +6322,7 @@ document.addEventListener('click',async ev=>{
     await crQualifyCopy(fed,cid,gids,q.qualifie); return }
   if(d.crRm){ if(!confirm('Retirer cette gymnaste de la compétition (ses notes seront effacées) ?')) return;
     try{ chk(await sb.from('competition_resultats').delete().eq('competition_id',cid).eq('licencie_id',d.crRm)); CR.res=CR.res.filter(r=>!(r.competition_id===cid&&r.licencie_id===d.crRm)); renderMain() }catch(e){ toast('Erreur : '+e.message) } return }
-  if(d.crPrefill){ let n=0; crResOf(cid).forEach(r=>{ let ch=false; crAgOf(fed,r.licencie_id).forEach(([a])=>{ const x=(r.notes||={})[a]||={}; if(crNum(x.d)==null&&crNum(x.n)==null){ const v=crDepart(fed,r.licencie_id,a,cid); if(v!=null){ x.d=v; ch=true; n++ } } }); if(ch) crSaveRes(r) });
+  if(d.crPrefill){ let n=0; crResOf(cid).forEach(r=>{ let ch=false; crAgOf(fed,r.licencie_id).forEach(([a])=>{ const x=(r.notes||={})[a]||={}; if(crNum(x.d)==null&&crNum(x.n)==null){ if(fed==='FFG'){ const p=crDepParts(r.licencie_id,a,cid); if(p){ x.d=p.d; if(p.b) x.b=p.b; ch=true; n++ } } else { const v=crDepart(fed,r.licencie_id,a,cid); if(v!=null){ x.d=v; ch=true; n++ } } } }); if(ch) crSaveRes(r) });
     toast(n?`${n} note(s) de départ recopiée(s)`:'Aucune note de départ connue à recopier'); renderMain(); return }
   if(d.crEqcalc){ const tm=S.teams.find(x=>x.id===d.crEqcalc), kept=progOf(tm).kept, rs=crResOf(cid).filter(r=>(S.gyms.find(g=>g.id===r.licencie_id)||{}).team===d.crEqcalc);
     const tot=Math.round(CR_AG.reduce((s,[a])=>s+rs.map(r=>crNote(fed,(r.notes||{})[a])).filter(x=>x!=null).sort((x,y)=>y-x).slice(0,kept).reduce((u,v)=>u+v,0),0)*1000)/1000;
@@ -6318,11 +6342,17 @@ document.addEventListener('change',async ev=>{
     rs.forEach(r=>{ const cc=crCatOf(fed,r.licencie_id,v); r.categorie=cc.categorie; r.equipe=cc.equipe; crSaveRes(r) }); renderMain(); return }
   if(d.crInc){ const c=CR.comps.find(x=>x.id===cid); try{ chk(await sb.from('competitions').update({date_incertaine:t.checked}).eq('id',cid)); c.date_incertaine=t.checked }catch(e){ toast(/date_incertaine/.test(e.message)?'Lance d’abord migration-dates-competitions.sql dans Supabase':'Erreur : '+e.message); t.checked=!t.checked } return }
   if(d.crC){ const c=CR.comps.find(x=>x.id===cid), v=t.value.trim()||null; if(d.crC==='nom'&&!v) return; try{ chk(await sb.from('competitions').update({[d.crC]:v}).eq('id',cid)); c[d.crC]=v }catch(e){ toast('Erreur : '+e.message) } return }
+  if(d.crNj){ const [cat,a]=d.crNj.split('|'), c=CR.comps.find(x=>x.id===cid), J=JSON.parse(JSON.stringify(c.juges||{})); J[cat]=J[cat]||{}; const v=parseInt(t.value,10); if(v>0) J[cat][a]=v; else delete J[cat][a];
+    try{ chk(await sb.from('competitions').update({juges:J}).eq('id',cid)); c.juges=J; lsSet('fa-comp-'+CLUB.id,{comps:CR.comps,res:CR.res,eqs:CR.eqs}); renderMain() }catch(e){ toast(/juges/.test(e.message)?'Colonne « juges » manquante dans Supabase':'Erreur : '+e.message) } return }
   if(d.crN){ const [gid,a,f]=d.crN.split('|'), r=CR.res.find(x=>x.competition_id===cid&&x.licencie_id===gid); if(!r) return;
     const v=crNum(t.value); if(t.value.trim()&&v==null){ toast('Nombre invalide'); return }
     r.notes=r.notes||{}; r.notes[a]=r.notes[a]||{}; if(v==null) delete r.notes[a][f]; else r.notes[a][f]=v; crSaveRes(r);
     /* mise à jour sur place, pour garder le curseur dans la case suivante */
     const tr=t.closest('tr'), x=r.notes[a], auto=crNum(x.e)!=null, cell=t.closest('td').querySelector('.crnn');
+    if(fed==='FFG'){ const td=t.closest('td'), c0=CR.comps.find(z=>z.id===cid), P=crFfgParts(x,crNjOf(c0,r.categorie,a)), q=k=>td.querySelector(k);
+      if(q('.crdp')) q('.crdp').innerHTML=P.dep; if(q('.crpm')) q('.crpm').innerHTML=P.pen;
+      if(f!=='n'&&cell) cell.innerHTML=P.nn||`<input class="crin" inputmode="decimal" data-cr-n="${gid}|${a}|n" value="${x.n==null?'':String(x.n).replace('.',',')}" style="width:60px" aria-label="n">`;
+      const tc=tr&&tr.querySelector('.crtot'); if(tc) tc.innerHTML=`<b>${crF(crTotal(fed,r))}</b>`; return }
     if(f!=='n'&&cell) cell.innerHTML=auto?`<b>${crF(crNote(fed,x))}</b>`:`<input class="crin" inputmode="decimal" data-cr-n="${gid}|${a}|n" value="${x.n==null?'':String(x.n).replace('.',',')}" style="width:60px" aria-label="n">`;
     const tc=tr&&tr.querySelector('.crtot'); if(tc) tc.innerHTML=`<b>${crF(crTotal(fed,r))}</b>`; return }
   if(d.crPass){ const [gid,f]=d.crPass.split('|'), r=CR.res.find(x=>x.competition_id===cid&&x.licencie_id===gid); if(!r) return;

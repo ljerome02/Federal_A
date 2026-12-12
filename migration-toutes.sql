@@ -1551,3 +1551,6 @@ drop policy if exists evenements_club_lecture on public.evenements_club;
 create policy evenements_club_lecture on public.evenements_club for select using (role_dans_club(club_id) is not null);
 drop policy if exists evenements_club_ecriture on public.evenements_club;
 create policy evenements_club_ecriture on public.evenements_club for all using (role_dans_club(club_id) = any (array['admin','entraineur'])) with check (role_dans_club(club_id) = any (array['admin','entraineur']));
+
+-- Nombre de juges par catégorie et par agrès : {"Fédéral A 12-13 ans": {"sol": 4, "poutre": 2}}
+alter table public.competitions add column if not exists juges jsonb not null default '{}'::jsonb;
