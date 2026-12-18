@@ -3999,8 +3999,9 @@ function compTabs(){
   return `<div class="ctabs"><span class="lb ${F==='FFG'?'ok':'no'}">${F}</span>${[['teams','🏅 Équipes'],['mvt','🤸 Mouvements'],['sum','📋 Résumé'],['res','🏆 Résultats']].map(([x,l])=>`<button type="button" class="tab ${k===x?'on':''}" data-nav="${V[x]}">${l}</button>`).join('')}</div>`;
 }
 /* version en ligne et nouveautés */
-const APP_VER='2.8.3', APP_DATE='2026-12-17';
+const APP_VER='2.8.4', APP_DATE='2026-12-18';
 const APP_LOG=[
+  ['2.8.4','2026-12-18',['UFOLEP sol et poutre : les sauts antéro-postérieurs à 180° (37, 49, 69…) comptent comme sauts écart pour la valorisation « 1 FORCE ou 1 SAUT écart »']],
   ['2.8.3','2026-12-17',['UFOLEP : on touche un élément de l’enchaînement puis l’endroit voulu pour le placer où l’on veut (les flèches ↑ ↓ restent disponibles)']],
   ['2.8.2','2026-12-12',['Retour à la version 2.7.2 : le bouton « Lire une feuille de match » est retiré, les notes se saisissent à la main']],
   ['2.7.2','2026-12-12',['Résultats FFG : note = départ + 10 − pénalités des juges − autres pénalités (18,80 max)']],
@@ -5569,7 +5570,7 @@ function ufTxtAuto(t,C,isV){
   const pairs=()=>L.filter((x,k)=>L[k+1]&&L[k+1].i===x.i+1&&C.lk[x.i]).map((x,k)=>[x.e,L[L.indexOf(x)+1].e]);
   const any=f=>L.some(x=>ok(x.e)&&f(x.e));
   if(/pg ou 1 force/.test(T)) return pairs().some(([a,b])=>ufIsSa(a)&&ufIsSa(b)&&a[0]!==b[0]&&C.isAut(a)&&C.isAut(b))||L.some(x=>C.isAut(x.e)&&ufForce(x.e));
-  if(/force ou 1 saut écart p\d/.test(T)){ const n=P(/p(\d)/); return any(e=>pn(e)>=n&&(ufForce(e)||ufIsSa(e)&&/écart|enjamb/i.test(e[6]))) }
+  if(/force ou 1 saut écart p\d/.test(T)){ const n=P(/p(\d)/); return any(e=>pn(e)>=n&&(ufForce(e)||ufIsSa(e)&&/écart|enjamb|antéro-postérieur/i.test(e[6]))) }
   let m;
   if((m=T.match(/^(\d) la distinctes/))) return runs(ufIsAc).length>=+m[1];
   if(/^(poutre mousse : )?1 la( sur poutre)?$/.test(T)) return runs(ufIsAc).length>=1;
@@ -5596,7 +5597,7 @@ function ufTxtAuto(t,C,isV){
   if(/1 salto position tendue/.test(T)) return any(e=>ufSalto(e)&&/tendu/i.test(e[6]));
   if(/1 salto avec rotation longitudinale 360/.test(T)) return any(e=>ufSalto(e)&&/1 tour|360|vrille/i.test(e[6]));
   if(/^1 saut avec écart antéro/.test(T)) return any(e=>ufIsSa(e)&&/enjamb|antéro/i.test(e[6]));
-  if(/^1 saut (écart )?avec 1 rotation à 180/.test(T)) return any(e=>ufIsSa(e)&&/tour|180|360/i.test(e[6])&&(!/écart/.test(T)||/écart|enjamb/i.test(e[6])));
+  if(/^1 saut (écart )?avec 1 rotation à 180/.test(T)) return any(e=>ufIsSa(e)&&/tour|180|360/i.test(e[6])&&(!/écart/.test(T)||/écart|enjamb|antéro-postérieur/i.test(e[6])));
   return null;
 }
 /* ---------- évaluation d'un enchaînement ---------- */
